@@ -37,6 +37,8 @@ PREFERRED_OCR_MODELS = [
     "gemini-3.5-flash-lite",
     "gemini-3.1-flash-lite",
     "gemini-3.8-flash",
+    "gemini-2.5-flash",
+    "gemini-2.0-flash",
 ]
 PREFERRED_LEGAL_CLAUSE_MODELS = [
     "gemini-3.5-flash",
@@ -44,9 +46,12 @@ PREFERRED_LEGAL_CLAUSE_MODELS = [
     "gemini-3.5-flash-lite",
     "gemini-3.1-flash-lite",
     "gemini-3.8-flash",
+    "gemini-2.5-flash",
+    "gemini-2.0-flash",
 ]
 DEFAULT_FALLBACK_MODELS = PREFERRED_OCR_MODELS[1:]
 _EXCLUDED_MODEL_KEYWORDS = (
+    "2.5-pro",
     "embed",
     "tts",
     "imagen",
@@ -446,7 +451,7 @@ def extract_contract_fields_from_documents(
     _emit(f"✅ 1) 이미지 보정 완료 ({attached_count}건, 전송 용량 {max(1, total_payload_bytes // 1024)}KB)")
 
     # 2단계: 고속 안정 모델 우선 + 다중 모델 자동 우회(Fallback) 전송
-    # (gemini-2.5-flash -> gemini-2.0-flash -> gemini-2.5-flash-lite -> gemini-3.8-flash 등)
+    # (gemini-3.5-flash -> gemini-3.6-flash -> gemini-3.5-flash-lite -> gemini-3.1-flash-lite -> gemini-3.8-flash -> gemini-2.5-flash -> gemini-2.0-flash)
     _emit(f"2) Gemini API({GEMINI_OCR_MODEL}) 전송 중... (최대 {timeout_seconds}초 대기)")
     started_at = time.monotonic()
 
