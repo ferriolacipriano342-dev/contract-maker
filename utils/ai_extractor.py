@@ -30,17 +30,24 @@ DEFAULT_API_TIMEOUT_SECONDS = 60
 RETRY_DELAY_SECONDS = 1.5
 MAX_OCR_OUTPUT_TOKENS = 1024
 MAX_FALLBACK_MODELS = 8
-GEMINI_OCR_MODEL = "gemini-2.5-flash"
+GEMINI_OCR_MODEL = "gemini-3.5-flash"
 PREFERRED_OCR_MODELS = [
-    "gemini-2.5-flash",
-    "gemini-2.0-flash",
-    "gemini-2.5-flash-lite",
+    "gemini-3.5-flash",
+    "gemini-3.6-flash",
+    "gemini-3.5-flash-lite",
+    "gemini-3.1-flash-lite",
     "gemini-3.8-flash",
-    "gemini-flash-latest",
-    "gemini-2.5-pro",
+]
+PREFERRED_LEGAL_CLAUSE_MODELS = [
+    "gemini-3.5-flash",
+    "gemini-3.6-flash",
+    "gemini-3.5-flash-lite",
+    "gemini-3.1-flash-lite",
+    "gemini-3.8-flash",
 ]
 DEFAULT_FALLBACK_MODELS = PREFERRED_OCR_MODELS[1:]
 _EXCLUDED_MODEL_KEYWORDS = (
+    "2.5-pro",
     "embed",
     "tts",
     "imagen",
@@ -52,9 +59,125 @@ _EXCLUDED_MODEL_KEYWORDS = (
     "computer-use",
     "deep-research",
     "image-generation",
+    "-image",
+    "nano-banana",
+    "omni-",
     "native-audio",
     "gemma",
 )
+
+
+def _rank_discovered_flash_model(name: str) -> tuple[int, str]:
+    """자동 탐색된 텍스트 생성 Gemini 모델 중 안정적인 flash 계열을 최우선 정렬한다."""
+    lo = name.lower()
+    if "3.5-flash" in lo and "lite" not in lo:
+        tier = 0
+    elif "3.6-flash" in lo and "lite" not in lo:
+        tier = 1
+    elif "3.5-flash-lite" in lo:
+        tier = 2
+    elif "3.1-flash-lite" in lo:
+        tier = 3
+    elif "flash" in lo and "lite" not in lo and "2.0" not in lo and "2.5" not in lo:
+        tier = 4
+    elif "flash" in lo and "2.0" not in lo and "2.5" not in lo:
+        tier = 5
+    elif "flash" in lo and "lite" not in lo:
+        tier = 6
+    elif "flash" in lo:
+        tier = 7
+    else:
+        tier = 8
+    return (tier, name)
+
+
+def discover_available_flash_models(
+    api_key: str,
+    exclude: set[str] | None = None,
+    max_results: int = MAX_FALLBACK_MODELS,
+    timeout_seconds: float = 8.0,
+) -> tuple[list[str], set[str], str]:
+    """client.models.list()로 현재 API 키에서 실제 호출 가능한 flash 계열 텍스트 생성 모델을 자동 탐색한다.
+
+    Returns:
+        (ranked_flash_candidates, all_live_text_model_names, error_note)
+    """
+    excluded = set(exclude or ())
+    discovered: list[str] = []
+    live_catalog: set[str] = set()
+    err_note = ""
+
+    try:
+        from google import genai
+        from google.genai import types
+
+        def _list_models() -> list[Any]:
+            http_opts = types.HttpOptions(
+                timeout=int(timeout_seconds * 1000),
+                retry_options=types.HttpRetryOptions(attempts=1),
+            )
+            client = genai.Client(api_key=api_key, http_options=http_opts)
+            return list(client.models.list())
+
+        executor = ThreadPoolExecutor(max_workers=1)
+        future = executor.submit(_list_models)
+        try:
+            raw_models = future.result(timeout=max(2.0, timeout_seconds))
+        finally:
+            executor.shutdown(wait=False, cancel_futures=True)
+
+        for m in raw_models:
+            raw_name = str(getattr(m, "name", "") or "")
+            short_name = raw_name.removeprefix("models/").strip()
+            lower = short_name.lower()
+            if not lower.startswith("gemini-"):
+                continue
+            if any(kw in lower for kw in _EXCLUDED_MODEL_KEYWORDS):
+                continue
+            actions = getattr(m, "supported_actions", None) or getattr(m, "supported_generation_methods", None) or []
+            if actions and not any("generatecontent" in str(a).lower() for a in actions):
+                continue
+            live_catalog.add(short_name)
+            if short_name not in excluded and short_name not in discovered:
+                discovered.append(short_name)
+    except Exception as exc:
+        err_note = f"{type(exc).__name__}: {exc}"
+
+    # flash 계열 텍스트 생성 모델을 우선 배치하고, 없을 때만 기타 텍스트 생성 모델 포함
+    flash_only = [m for m in discovered if "flash" in m.lower()]
+    others = [m for m in discovered if "flash" not in m.lower()]
+    flash_only.sort(key=_rank_discovered_flash_model)
+    others.sort(key=_rank_discovered_flash_model)
+    ranked = (flash_only + others)[:max_results]
+    return ranked, live_catalog, err_note
+
+
+def _merge_autodiscovered_models(
+    candidate_queue: list[str],
+    next_idx: int,
+    tried_set: set[str],
+    api_key: str,
+) -> tuple[list[str], str]:
+    """404 발생 또는 후보 소진 시 client.models.list() 결과를 큐에 즉시 반영하고 미지원 모델은 제거한다."""
+    extras, live_catalog, err_note = discover_available_flash_models(
+        api_key=api_key,
+        exclude=tried_set,
+        max_results=MAX_FALLBACK_MODELS,
+    )
+    if live_catalog:
+        remaining = [m for m in candidate_queue[next_idx:] if m in live_catalog and m not in tried_set]
+        merged: list[str] = list(remaining)
+        for m in extras:
+            if m not in merged and m not in tried_set:
+                merged.append(m)
+        flash_first = [m for m in merged if "flash" in m.lower()]
+        non_flash = [m for m in merged if "flash" not in m.lower()]
+        flash_first.sort(key=_rank_discovered_flash_model)
+        non_flash.sort(key=_rank_discovered_flash_model)
+        ordered = (flash_first + non_flash)[:MAX_FALLBACK_MODELS]
+        candidate_queue[next_idx:] = ordered
+        return ordered, err_note
+    return [], err_note
 SUPPORTED_IMAGE_MIMES = {"image/jpeg", "image/jpg", "image/png", "image/webp"}
 SUPPORTED_MIMES = SUPPORTED_IMAGE_MIMES | {"application/pdf"}
 
@@ -436,8 +559,8 @@ def extract_contract_fields_from_documents(
 
     _emit(f"✅ 1) 이미지 보정 완료 ({attached_count}건, 전송 용량 {max(1, total_payload_bytes // 1024)}KB)")
 
-    # 2단계: 고속 안정 모델 우선 + 다중 모델 자동 우회(Fallback) 전송
-    # (gemini-2.5-flash -> gemini-2.0-flash -> gemini-2.5-flash-lite -> gemini-3.8-flash 등)
+    # 2단계: 고속 안정 모델 우선 + 404 발생 시 client.models.list() 자동 탐색(Auto-Discovery) 우회 전송
+    # (gemini-3.5-flash -> gemini-3.6-flash -> gemini-3.5-flash-lite -> gemini-3.1-flash-lite -> gemini-3.8-flash + 자동 탐색 flash 모델)
     _emit(f"2) Gemini API({GEMINI_OCR_MODEL}) 전송 중... (최대 {timeout_seconds}초 대기)")
     started_at = time.monotonic()
 
@@ -449,7 +572,7 @@ def extract_contract_fields_from_documents(
         return genai.Client(api_key=api_key, http_options=http_opts), http_opts
 
     def _call_model(model_name: str, limit_sec: float) -> Any:
-        client, http_opts = _make_client(limit_sec)
+        client, _ = _make_client(limit_sec)
         return client.models.generate_content(
             model=model_name,
             contents=parts,
@@ -458,7 +581,6 @@ def extract_contract_fields_from_documents(
                 max_output_tokens=MAX_OCR_OUTPUT_TOKENS,
                 response_mime_type="application/json",
                 response_schema=ExtractedDocumentFields,
-                http_options=http_opts,
             ),
         )
 
@@ -484,50 +606,6 @@ def extract_contract_fields_from_documents(
         if "404" in msg or "NOT_FOUND" in msg or "NOT FOUND" in msg:
             return True, "404 미지원", False
         return False, "", False
-
-    def _discover_live_fallback_models(exclude: set[str]) -> list[str]:
-        """client.models.list()로 현재 API 키에서 실제 호출 가능한 추가 gemini OCR 모델을 동적 조회한다."""
-        discovered: list[str] = []
-        try:
-            def _list_models() -> list[Any]:
-                client, _ = _make_client(8.0)
-                return list(client.models.list())
-
-            raw_models = _run_with_hard_timeout(_list_models, 8.0)
-            for m in raw_models:
-                raw_name = str(getattr(m, "name", "") or "")
-                short_name = raw_name.removeprefix("models/").strip()
-                lower = short_name.lower()
-                if not lower.startswith("gemini-"):
-                    continue
-                if any(kw in lower for kw in _EXCLUDED_MODEL_KEYWORDS):
-                    continue
-                actions = getattr(m, "supported_actions", None) or []
-                if actions and not any("generatecontent" in str(a).lower() for a in actions):
-                    continue
-                if short_name not in exclude and short_name not in discovered:
-                    discovered.append(short_name)
-        except Exception as list_exc:
-            _emit(f"ℹ️ 추가 가용 모델 목록 조회 건너뜀({type(list_exc).__name__})")
-
-        def _rank(name: str) -> tuple[int, str]:
-            lo = name.lower()
-            if "2.5-flash" in lo and "lite" not in lo:
-                tier = 0
-            elif "2.0-flash" in lo:
-                tier = 1
-            elif "flash-lite" in lo:
-                tier = 2
-            elif "flash" in lo:
-                tier = 3
-            elif "pro" in lo:
-                tier = 4
-            else:
-                tier = 5
-            return (tier, name)
-
-        discovered.sort(key=_rank)
-        return discovered[:MAX_FALLBACK_MODELS]
 
     candidate_queue: list[str] = list(PREFERRED_OCR_MODELS)
     tried_models: set[str] = set()
@@ -563,10 +641,11 @@ def extract_contract_fields_from_documents(
                 first_fail_reason = "시간초과"
             if idx >= len(candidate_queue) and not discovered_once:
                 discovered_once = True
-                extras = _discover_live_fallback_models(tried_models)
-                if extras:
-                    _emit("📋 추가 가용 모델 확보: " + ", ".join(extras))
-                    candidate_queue.extend(extras)
+                extras, list_err = _merge_autodiscovered_models(candidate_queue, idx, tried_models, api_key)
+                if list_err:
+                    _emit(f"ℹ️ 추가 가용 모델 목록 조회 건너뜀({list_err})")
+                elif extras:
+                    _emit("📋 자동 탐색된 가용 flash 모델 확보: " + ", ".join(extras))
             if idx < len(candidate_queue):
                 _emit(f"⏱️ {model_name} 응답 시간 초과({m_elapsed:.1f}초) → {RETRY_DELAY_SECONDS:.1f}초 후 다음 모델로 자동 재시도합니다.")
                 time.sleep(RETRY_DELAY_SECONDS)
@@ -577,19 +656,21 @@ def extract_contract_fields_from_documents(
             if should_fallback:
                 if not first_fail_reason:
                     first_fail_reason = reason_tag
-                if idx >= len(candidate_queue) and not discovered_once:
+                is_not_found = reason_tag == "404 미지원"
+                if (is_not_found or idx >= len(candidate_queue)) and not discovered_once:
                     discovered_once = True
-                    _emit("🔍 현재 API 키에서 추가 호출 가능한 Gemini 모델 목록 조회 중...")
-                    extras = _discover_live_fallback_models(tried_models)
-                    if extras:
-                        _emit("📋 추가 가용 모델 확보: " + ", ".join(extras))
-                        candidate_queue.extend(extras)
+                    _emit("🔍 404/후보 소진 감지 → 현재 API 키에서 사용 가능한 flash 모델 자동 탐색 중...")
+                    extras, list_err = _merge_autodiscovered_models(candidate_queue, idx, tried_models, api_key)
+                    if list_err:
+                        _emit(f"ℹ️ 추가 가용 모델 목록 조회 건너뜀({list_err})")
+                    elif extras:
+                        _emit("📋 자동 탐색된 가용 flash 모델 확보: " + ", ".join(extras))
                 if idx < len(candidate_queue):
                     if should_wait:
                         _emit(f"⚠️ {model_name} {reason_tag} → {RETRY_DELAY_SECONDS:.1f}초 후 다음 모델로 자동 재시도합니다.")
                         time.sleep(RETRY_DELAY_SECONDS)
                     else:
-                        _emit(f"⚠️ {model_name} {reason_tag} → 다음 모델로 즉시 전환합니다.")
+                        _emit(f"⚠️ {model_name} {reason_tag} → 자동 탐색된 다음 모델로 즉시 전환합니다.")
                 continue
             # 인증 오류(401/403) 등 우회 불가능한 치명 오류는 즉시 중단
             result["error_type"] = "API_ERROR"
@@ -599,9 +680,10 @@ def extract_contract_fields_from_documents(
 
     if response is None:
         result["error_type"] = "ALL_MODELS_FAILED"
+        detail_lines = "\n".join(f"- {err}" for err in attempt_errors)
         result["message"] = (
-            f"시도한 모든 Gemini 모델({len(tried_models)}개: {', '.join(tried_models)})이 "
-            "시간초과(504), 혼잡(503/429) 또는 미지원(404)으로 실패했습니다. 잠시 후 다시 시도해 주세요."
+            f"시도한 모든 Gemini 모델({len(tried_models)}개: {', '.join(tried_models)}) 호출에 실패했습니다.\n"
+            f"[상세 오류 내역]\n{detail_lines}"
         )
         result["raw_response_text"] = "\n".join(attempt_errors)
         return result
@@ -684,6 +766,20 @@ class GeneratedLegalClauses(BaseModel):
     )
 
 
+_LEGAL_CLAUSE_SYSTEM_INSTRUCTION = """당신은 대한민국 부동산 거래 및 노인장기요양기관(요양원·주야간보호센터·방문요양 재가센터) 양도·양수 계약 분쟁을 전담하는 15년 차 전문 변호사입니다.
+사용자가 구어체로 짧게 적은 현장 합의 메모를 법원에서 집행력과 명확성이 인정되는 정식 계약서 특약사항 조항(1~2개 항)으로 변환하여 JSON으로만 반환합니다.
+
+[필수 작성 원칙]
+1. 당사자 호칭 엄수: 반드시 지정된 당사자 호칭(예: 양도인/양수인, 매도인/매수인, 임대인/임차인)만 정확하고 일관되게 사용하며, 구어체나 불명확한 지칭('상대방', '파는 사람' 등)을 배제합니다.
+2. 법적 강제력 및 빈틈없는 구조화:
+   - 추상적·선언적 표현('최대한 협조한다', '잘 처리한다')을 쓰지 않고, 의무 주체·금지/이행 행위의 구체적 범위·적용 기간·이행 또는 지급 기한을 빠짐없이 명시합니다.
+   - 경업금지·수급자(어르신) 또는 종사자 유인·이탈 금지 조항인 경우: 직접 행위뿐 아니라 친인척·임직원·제3자 명의 우회 및 직·간접적 유인·알선·소개·전원 권유 행위까지 모두 위반 범위에 포함합니다.
+   - 배상금·위약금이 포함된 경우: 「민법 제398조에 따른 손해배상액의 예정」 성격을 명확히 기재하고, 지급 기한(예: 위반 사실 확인 또는 서면 통지일로부터 7일 이내 현금 일시 지급)과 예정액을 초과하는 실손해에 대한 별도 손해배상 청구권 및 계약 해제·원상회복 청구권 유보를 함께 구조화합니다.
+   - 하자·시설·세금·인허가·행정처분(현지조사·부당청구 환수 포함) 조항인 경우: 기준일('{잔금일}' 또는 인도일), 비용 부담 주체, 불이행·불허가 시 계약 해제 및 계약금 반환·정산 절차를 명문화합니다.
+3. 스마트 변수 활용: 날짜나 대금이 문맥상 연동되어야 하면 '{잔금일}', '{계약일}', '{인도일}', '{매매대금}', '{보증금}' 같은 중괄호 스마트 변수를 자연스럽게 활용하되, 사용자가 명시한 구체적 금액·기간·인원·지역 숫자는 절대 임의로 변경하지 않습니다.
+4. 서식 순수성: 인사말, 해설, 마크다운 기호, 번호 접두어('1.', '①', '-')를 일절 넣지 말고, 계약서 특약란에 즉시 인쇄 가능한 깔끔한 완성 법률 문장 1~2개만 JSON 배열 `clauses`에 담아 반환합니다."""
+
+
 def generate_legal_clauses_from_text(
     user_note: str,
     contract_type_label: str,
@@ -692,7 +788,7 @@ def generate_legal_clauses_from_text(
     party2_label: str = "매수인",
     timeout_seconds: int = DEFAULT_API_TIMEOUT_SECONDS,
 ) -> dict[str, Any]:
-    """사용자가 구어체로 입력한 현장 합의 내용을 Gemini API(다중 모델 자동 우회·재시도)로 정식 법률 특약 1~2개로 변환한다."""
+    """사용자가 구어체로 입력한 현장 합의 내용을 Gemini 3.5 Flash(실패 시 3.6 Flash·3.5 Flash Lite 등 자동 우회·60초 타임아웃)로 전문 변호사 수준 특약 1~2개로 변환한다."""
     note = (user_note or "").strip()
     if not note:
         return {"ok": False, "clauses": [], "message": "변환할 현장 합의 내용을 먼저 입력해 주세요."}
@@ -710,15 +806,10 @@ def generate_legal_clauses_from_text(
         return {"ok": False, "clauses": [], "message": f"`google-genai` 패키지가 설치되어 있지 않습니다: {exc}"}
 
     prompt = (
-        f"당신은 대한민국 부동산·요양시설 전문 변호사 겸 베테랑 공인중개사입니다.\n"
-        f"현재 작성 중인 계약서 유형은 [{contract_type_label}]이며 당사자는 '{party1_label}'과 '{party2_label}'입니다.\n"
-        f"아래 사용자의 구어체 현장 합의 메모를 법적 분쟁 예방에 효과적이고 명확한 계약서 정식 특약사항 문구 1~2개로 다듬어 JSON으로 반환하세요.\n\n"
-        f"[규칙]\n"
-        f"1. 문장 앞에 '1.', '2.' 같은 번호나 불릿은 붙이지 말고 깔끔한 조항 문장만 작성하세요.\n"
-        f"2. 날짜나 금액이 언급되면 가능하면 '{{잔금일}}', '{{계약일}}', '{{매매대금}}', '{{보증금}}' 같은 스마트 변수를 자연스럽게 활용하거나 사용자가 명시한 숫자를 정확히 유지하세요.\n"
-        f"3. 책임 주체({party1_label}/{party2_label}), 이행 기한, 미이행 시 처리(해제·비용 정산 등)를 간결하고 명확하게 기재하세요.\n"
-        f"4. 반드시 1개 또는 2개의 조항만 반환하세요.\n\n"
-        f"[사용자 현장 합의 메모]\n{note}"
+        f"[계약서 유형] {contract_type_label}\n"
+        f"[당사자 호칭] 갑(권리 이전/임대 측): {party1_label} / 을(취득/임차 측): {party2_label}\n\n"
+        f"[사용자 현장 합의 메모]\n{note}\n\n"
+        f"위 메모를 바탕으로 계약서 특약란에 바로 기재할 수 있는 전문 변호사 수준의 정식 법률 특약 조항 1~2개를 JSON으로 작성하세요."
     )
 
     def _call_clause_model(model_name: str, limit_sec: float) -> Any:
@@ -731,11 +822,11 @@ def generate_legal_clauses_from_text(
             model=model_name,
             contents=prompt,
             config=types.GenerateContentConfig(
+                system_instruction=_LEGAL_CLAUSE_SYSTEM_INSTRUCTION,
                 temperature=0.2,
-                max_output_tokens=768,
+                max_output_tokens=1536,
                 response_mime_type="application/json",
                 response_schema=GeneratedLegalClauses,
-                http_options=http_opts,
             ),
         )
 
@@ -747,59 +838,99 @@ def generate_legal_clauses_from_text(
         finally:
             executor.shutdown(wait=False, cancel_futures=True)
 
+    candidate_queue: list[str] = list(PREFERRED_LEGAL_CLAUSE_MODELS)
+    tried: list[str] = []
+    tried_set: set[str] = set()
     attempt_errors: list[str] = []
+    discovered_once = False
     used_model = ""
     response = None
 
-    for idx, model_name in enumerate(PREFERRED_OCR_MODELS):
+    idx = 0
+    while idx < len(candidate_queue):
+        model_name = candidate_queue[idx]
+        idx += 1
+        if model_name in tried_set:
+            continue
+        tried_set.add(model_name)
+        tried.append(model_name)
         try:
-            response = _run_timeout(lambda m=model_name: _call_clause_model(m, float(timeout_seconds)), float(timeout_seconds))
+            response = _run_timeout(
+                lambda m=model_name: _call_clause_model(m, float(timeout_seconds)),
+                float(timeout_seconds),
+            )
             used_model = model_name
             break
         except FuturesTimeoutError:
-            attempt_errors.append(f"{model_name}: TIMEOUT")
-            if idx + 1 < len(PREFERRED_OCR_MODELS):
+            attempt_errors.append(f"{model_name}: TimeoutError ({timeout_seconds}초 응답 초과)")
+            if idx >= len(candidate_queue) and not discovered_once:
+                discovered_once = True
+                _, list_err = _merge_autodiscovered_models(candidate_queue, idx, tried_set, api_key)
+                if list_err:
+                    attempt_errors.append(f"models.list(): {list_err}")
+            if idx < len(candidate_queue):
                 time.sleep(RETRY_DELAY_SECONDS)
             continue
         except Exception as exc:
-            msg_u = f"{type(exc).__name__}: {exc}".upper()
-            attempt_errors.append(f"{model_name}: {exc}")
-            is_retryable = any(
+            err_detail = f"{type(exc).__name__}: {exc}"
+            msg_u = err_detail.upper()
+            attempt_errors.append(f"{model_name}: {err_detail}")
+            is_not_found = "404" in msg_u or "NOT_FOUND" in msg_u or "NOT FOUND" in msg_u
+            is_retryable = is_not_found or any(
                 k in msg_u
-                for k in ("504", "DEADLINE", "TIMEOUT", "503", "UNAVAILABLE", "429", "RESOURCE_EXHAUSTED", "502", "500", "404", "NOT_FOUND")
+                for k in ("504", "DEADLINE", "TIMEOUT", "503", "UNAVAILABLE", "429", "RESOURCE_EXHAUSTED", "502", "500")
             )
-            if is_retryable and idx + 1 < len(PREFERRED_OCR_MODELS):
-                if "404" not in msg_u and "NOT_FOUND" not in msg_u:
-                    time.sleep(RETRY_DELAY_SECONDS)
-                continue
-            return {
-                "ok": False,
-                "clauses": [],
-                "message": f"AI 특약 생성 중 오류가 발생했습니다({model_name}): {type(exc).__name__}: {exc}",
-            }
+            if is_retryable:
+                if (is_not_found or idx >= len(candidate_queue)) and not discovered_once:
+                    discovered_once = True
+                    _, list_err = _merge_autodiscovered_models(candidate_queue, idx, tried_set, api_key)
+                    if list_err:
+                        attempt_errors.append(f"models.list(): {list_err}")
+                if idx < len(candidate_queue):
+                    if not is_not_found:
+                        time.sleep(RETRY_DELAY_SECONDS)
+                    continue
+            else:
+                return {
+                    "ok": False,
+                    "clauses": [],
+                    "error_details": "\n".join(attempt_errors),
+                    "message": f"AI 특약 생성 중 오류가 발생했습니다({model_name}): {err_detail}",
+                }
 
     if response is None:
+        detail_lines = "\n".join(f"- {err}" for err in attempt_errors)
         return {
             "ok": False,
             "clauses": [],
-            "message": "모든 Gemini 모델이 일시적 혼잡·시간초과로 응답하지 못했습니다. 잠시 후 다시 시도해 주세요.",
+            "error_details": "\n".join(attempt_errors),
+            "message": (
+                f"시도한 모든 Gemini 모델({len(tried)}개: {', '.join(tried)}) 호출에 실패했습니다.\n"
+                f"[실제 발생한 오류 내역]\n{detail_lines}"
+            ),
         }
 
     try:
         parsed = _parse_json_strict(response.text or "")
         raw_list = parsed.get("clauses", [])
-        cleaned = [
-            re.sub(r"^\s*\d+[\.\)]\s*", "", str(item).strip())
-            for item in raw_list
-            if str(item).strip()
-        ][:2]
+        cleaned = []
+        for item in raw_list:
+            text_item = str(item).strip()
+            if not text_item:
+                continue
+            text_item = re.sub(r"^\s*(?:제\s*\d+\s*항|[\d①-⑩]+[\.\)]|[-•*])\s*", "", text_item)
+            text_item = re.sub(r"\\+(?=\d)", "₩", text_item)
+            cleaned.append(text_item)
+        cleaned = cleaned[:2]
         if not cleaned:
             return {"ok": False, "clauses": [], "message": "AI가 유효한 특약 문구를 생성하지 못했습니다. 내용을 조금 더 구체적으로 입력해 주세요."}
+        primary_model = PREFERRED_LEGAL_CLAUSE_MODELS[0]
+        model_note = f"{primary_model} → {used_model} 자동 전환" if used_model != primary_model else used_model
         return {
             "ok": True,
             "clauses": cleaned,
             "used_model": used_model,
-            "message": f"✨ AI가 {len(cleaned)}개의 정식 법률 특약을 생성해 추가했습니다. [{used_model}]",
+            "message": f"✨ AI 전문 변호사 특약 {len(cleaned)}개 항이 생성·추가되었습니다. [{model_note}]",
         }
     except Exception as exc:
         return {"ok": False, "clauses": [], "message": f"AI 응답 파싱 실패: {type(exc).__name__}: {exc}"}
