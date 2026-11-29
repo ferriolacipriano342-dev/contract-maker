@@ -37,8 +37,6 @@ PREFERRED_OCR_MODELS = [
     "gemini-3.5-flash-lite",
     "gemini-3.1-flash-lite",
     "gemini-3.8-flash",
-    "gemini-2.5-flash",
-    "gemini-2.0-flash",
 ]
 PREFERRED_LEGAL_CLAUSE_MODELS = [
     "gemini-3.5-flash",
@@ -46,8 +44,6 @@ PREFERRED_LEGAL_CLAUSE_MODELS = [
     "gemini-3.5-flash-lite",
     "gemini-3.1-flash-lite",
     "gemini-3.8-flash",
-    "gemini-2.5-flash",
-    "gemini-2.0-flash",
 ]
 DEFAULT_FALLBACK_MODELS = PREFERRED_OCR_MODELS[1:]
 _EXCLUDED_MODEL_KEYWORDS = (
@@ -69,6 +65,119 @@ _EXCLUDED_MODEL_KEYWORDS = (
     "native-audio",
     "gemma",
 )
+
+
+def _rank_discovered_flash_model(name: str) -> tuple[int, str]:
+    """자동 탐색된 텍스트 생성 Gemini 모델 중 안정적인 flash 계열을 최우선 정렬한다."""
+    lo = name.lower()
+    if "3.5-flash" in lo and "lite" not in lo:
+        tier = 0
+    elif "3.6-flash" in lo and "lite" not in lo:
+        tier = 1
+    elif "3.5-flash-lite" in lo:
+        tier = 2
+    elif "3.1-flash-lite" in lo:
+        tier = 3
+    elif "flash" in lo and "lite" not in lo and "2.0" not in lo and "2.5" not in lo:
+        tier = 4
+    elif "flash" in lo and "2.0" not in lo and "2.5" not in lo:
+        tier = 5
+    elif "flash" in lo and "lite" not in lo:
+        tier = 6
+    elif "flash" in lo:
+        tier = 7
+    else:
+        tier = 8
+    return (tier, name)
+
+
+def discover_available_flash_models(
+    api_key: str,
+    exclude: set[str] | None = None,
+    max_results: int = MAX_FALLBACK_MODELS,
+    timeout_seconds: float = 8.0,
+) -> tuple[list[str], set[str], str]:
+    """client.models.list()로 현재 API 키에서 실제 호출 가능한 flash 계열 텍스트 생성 모델을 자동 탐색한다.
+
+    Returns:
+        (ranked_flash_candidates, all_live_text_model_names, error_note)
+    """
+    excluded = set(exclude or ())
+    discovered: list[str] = []
+    live_catalog: set[str] = set()
+    err_note = ""
+
+    try:
+        from google import genai
+        from google.genai import types
+
+        def _list_models() -> list[Any]:
+            http_opts = types.HttpOptions(
+                timeout=int(timeout_seconds * 1000),
+                retry_options=types.HttpRetryOptions(attempts=1),
+            )
+            client = genai.Client(api_key=api_key, http_options=http_opts)
+            return list(client.models.list())
+
+        executor = ThreadPoolExecutor(max_workers=1)
+        future = executor.submit(_list_models)
+        try:
+            raw_models = future.result(timeout=max(2.0, timeout_seconds))
+        finally:
+            executor.shutdown(wait=False, cancel_futures=True)
+
+        for m in raw_models:
+            raw_name = str(getattr(m, "name", "") or "")
+            short_name = raw_name.removeprefix("models/").strip()
+            lower = short_name.lower()
+            if not lower.startswith("gemini-"):
+                continue
+            if any(kw in lower for kw in _EXCLUDED_MODEL_KEYWORDS):
+                continue
+            actions = getattr(m, "supported_actions", None) or getattr(m, "supported_generation_methods", None) or []
+            if actions and not any("generatecontent" in str(a).lower() for a in actions):
+                continue
+            live_catalog.add(short_name)
+            if short_name not in excluded and short_name not in discovered:
+                discovered.append(short_name)
+    except Exception as exc:
+        err_note = f"{type(exc).__name__}: {exc}"
+
+    # flash 계열 텍스트 생성 모델을 우선 배치하고, 없을 때만 기타 텍스트 생성 모델 포함
+    flash_only = [m for m in discovered if "flash" in m.lower()]
+    others = [m for m in discovered if "flash" not in m.lower()]
+    flash_only.sort(key=_rank_discovered_flash_model)
+    others.sort(key=_rank_discovered_flash_model)
+    ranked = (flash_only + others)[:max_results]
+    return ranked, live_catalog, err_note
+
+
+def _merge_autodiscovered_models(
+    candidate_queue: list[str],
+    next_idx: int,
+    tried_set: set[str],
+    api_key: str,
+) -> tuple[list[str], str]:
+    """404 발생 또는 후보 소진 시 client.models.list() 결과를 큐에 즉시 반영하고 미지원 모델은 제거한다."""
+    extras, live_catalog, err_note = discover_available_flash_models(
+        api_key=api_key,
+        exclude=tried_set,
+        max_results=MAX_FALLBACK_MODELS,
+    )
+    if live_catalog:
+        remaining = [m for m in candidate_queue[next_idx:] if m in live_catalog and m not in tried_set]
+        merged: list[str] = list(remaining)
+        for m in extras:
+            if m not in merged and m not in tried_set:
+                merged.append(m)
+        flash_first = [m for m in merged if "flash" in m.lower()]
+        non_flash = [m for m in merged if "flash" not in m.lower()]
+        flash_first.sort(key=_rank_discovered_flash_model)
+        non_flash.sort(key=_rank_discovered_flash_model)
+        ordered = (flash_first + non_flash)[:MAX_FALLBACK_MODELS]
+        candidate_queue[next_idx:] = ordered
+        return ordered, err_note
+    return [], err_note
 SUPPORTED_IMAGE_MIMES = {"image/jpeg", "image/jpg", "image/png", "image/webp"}
 SUPPORTED_MIMES = SUPPORTED_IMAGE_MIMES | {"application/pdf"}
 
@@ -450,8 +559,8 @@ def extract_contract_fields_from_documents(
 
     _emit(f"✅ 1) 이미지 보정 완료 ({attached_count}건, 전송 용량 {max(1, total_payload_bytes // 1024)}KB)")
 
-    # 2단계: 고속 안정 모델 우선 + 다중 모델 자동 우회(Fallback) 전송
-    # (gemini-3.5-flash -> gemini-3.6-flash -> gemini-3.5-flash-lite -> gemini-3.1-flash-lite -> gemini-3.8-flash -> gemini-2.5-flash -> gemini-2.0-flash)
+    # 2단계: 고속 안정 모델 우선 + 404 발생 시 client.models.list() 자동 탐색(Auto-Discovery) 우회 전송
+    # (gemini-3.5-flash -> gemini-3.6-flash -> gemini-3.5-flash-lite -> gemini-3.1-flash-lite -> gemini-3.8-flash + 자동 탐색 flash 모델)
     _emit(f"2) Gemini API({GEMINI_OCR_MODEL}) 전송 중... (최대 {timeout_seconds}초 대기)")
     started_at = time.monotonic()
 
@@ -498,52 +607,6 @@ def extract_contract_fields_from_documents(
             return True, "404 미지원", False
         return False, "", False
 
-    def _discover_live_fallback_models(exclude: set[str]) -> list[str]:
-        """client.models.list()로 현재 API 키에서 실제 호출 가능한 추가 gemini OCR 모델을 동적 조회한다."""
-        discovered: list[str] = []
-        try:
-            def _list_models() -> list[Any]:
-                client, _ = _make_client(8.0)
-                return list(client.models.list())
-
-            raw_models = _run_with_hard_timeout(_list_models, 8.0)
-            for m in raw_models:
-                raw_name = str(getattr(m, "name", "") or "")
-                short_name = raw_name.removeprefix("models/").strip()
-                lower = short_name.lower()
-                if not lower.startswith("gemini-"):
-                    continue
-                if any(kw in lower for kw in _EXCLUDED_MODEL_KEYWORDS):
-                    continue
-                actions = getattr(m, "supported_actions", None) or []
-                if actions and not any("generatecontent" in str(a).lower() for a in actions):
-                    continue
-                if short_name not in exclude and short_name not in discovered:
-                    discovered.append(short_name)
-        except Exception as list_exc:
-            _emit(f"ℹ️ 추가 가용 모델 목록 조회 건너뜀({type(list_exc).__name__})")
-
-        def _rank(name: str) -> tuple[int, str]:
-            lo = name.lower()
-            if "3.5-flash" in lo and "lite" not in lo:
-                tier = 0
-            elif "3.6-flash" in lo:
-                tier = 1
-            elif "3.5-flash-lite" in lo:
-                tier = 2
-            elif "3.1-flash-lite" in lo:
-                tier = 3
-            elif "flash" in lo:
-                tier = 4
-            elif "pro" in lo:
-                tier = 5
-            else:
-                tier = 6
-            return (tier, name)
-
-        discovered.sort(key=_rank)
-        return discovered[:MAX_FALLBACK_MODELS]
-
     candidate_queue: list[str] = list(PREFERRED_OCR_MODELS)
     tried_models: set[str] = set()
     attempt_errors: list[str] = []
@@ -578,10 +641,11 @@ def extract_contract_fields_from_documents(
                 first_fail_reason = "시간초과"
             if idx >= len(candidate_queue) and not discovered_once:
                 discovered_once = True
-                extras = _discover_live_fallback_models(tried_models)
-                if extras:
-                    _emit("📋 추가 가용 모델 확보: " + ", ".join(extras))
-                    candidate_queue.extend(extras)
+                extras, list_err = _merge_autodiscovered_models(candidate_queue, idx, tried_models, api_key)
+                if list_err:
+                    _emit(f"ℹ️ 추가 가용 모델 목록 조회 건너뜀({list_err})")
+                elif extras:
+                    _emit("📋 자동 탐색된 가용 flash 모델 확보: " + ", ".join(extras))
             if idx < len(candidate_queue):
                 _emit(f"⏱️ {model_name} 응답 시간 초과({m_elapsed:.1f}초) → {RETRY_DELAY_SECONDS:.1f}초 후 다음 모델로 자동 재시도합니다.")
                 time.sleep(RETRY_DELAY_SECONDS)
@@ -592,19 +656,21 @@ def extract_contract_fields_from_documents(
             if should_fallback:
                 if not first_fail_reason:
                     first_fail_reason = reason_tag
-                if idx >= len(candidate_queue) and not discovered_once:
+                is_not_found = reason_tag == "404 미지원"
+                if (is_not_found or idx >= len(candidate_queue)) and not discovered_once:
                     discovered_once = True
-                    _emit("🔍 현재 API 키에서 추가 호출 가능한 Gemini 모델 목록 조회 중...")
-                    extras = _discover_live_fallback_models(tried_models)
-                    if extras:
-                        _emit("📋 추가 가용 모델 확보: " + ", ".join(extras))
-                        candidate_queue.extend(extras)
+                    _emit("🔍 404/후보 소진 감지 → 현재 API 키에서 사용 가능한 flash 모델 자동 탐색 중...")
+                    extras, list_err = _merge_autodiscovered_models(candidate_queue, idx, tried_models, api_key)
+                    if list_err:
+                        _emit(f"ℹ️ 추가 가용 모델 목록 조회 건너뜀({list_err})")
+                    elif extras:
+                        _emit("📋 자동 탐색된 가용 flash 모델 확보: " + ", ".join(extras))
                 if idx < len(candidate_queue):
                     if should_wait:
                         _emit(f"⚠️ {model_name} {reason_tag} → {RETRY_DELAY_SECONDS:.1f}초 후 다음 모델로 자동 재시도합니다.")
                         time.sleep(RETRY_DELAY_SECONDS)
                     else:
-                        _emit(f"⚠️ {model_name} {reason_tag} → 다음 모델로 즉시 전환합니다.")
+                        _emit(f"⚠️ {model_name} {reason_tag} → 자동 탐색된 다음 모델로 즉시 전환합니다.")
                 continue
             # 인증 오류(401/403) 등 우회 불가능한 치명 오류는 즉시 중단
             result["error_type"] = "API_ERROR"
@@ -772,47 +838,6 @@ def generate_legal_clauses_from_text(
         finally:
             executor.shutdown(wait=False, cancel_futures=True)
 
-    def _discover_extra_models(exclude: set[str]) -> list[str]:
-        found: list[str] = []
-        try:
-            def _list() -> list[Any]:
-                http_opts = types.HttpOptions(timeout=8000, retry_options=types.HttpRetryOptions(attempts=1))
-                return list(genai.Client(api_key=api_key, http_options=http_opts).models.list())
-
-            for m in _run_timeout(_list, 8.0):
-                short = str(getattr(m, "name", "") or "").removeprefix("models/").strip()
-                lo = short.lower()
-                if not lo.startswith("gemini-") or any(kw in lo for kw in _EXCLUDED_MODEL_KEYWORDS):
-                    continue
-                actions = getattr(m, "supported_actions", None) or []
-                if actions and not any("generatecontent" in str(a).lower() for a in actions):
-                    continue
-                if short not in exclude and short not in found:
-                    found.append(short)
-        except Exception as list_exc:
-            attempt_errors.append(f"models.list(): {type(list_exc).__name__}: {list_exc}")
-
-        def _rank(name: str) -> tuple[int, str]:
-            lo = name.lower()
-            if "3.5-flash" in lo and "lite" not in lo:
-                tier = 0
-            elif "3.6-flash" in lo:
-                tier = 1
-            elif "3.5-flash-lite" in lo:
-                tier = 2
-            elif "3.1-flash-lite" in lo:
-                tier = 3
-            elif "3." in lo and "flash" in lo:
-                tier = 4
-            elif "flash" in lo and "2.0" not in lo and "2.5" not in lo:
-                tier = 5
-            else:
-                tier = 6
-            return (tier, name)
-
-        found.sort(key=_rank)
-        return found[:4]
-
     candidate_queue: list[str] = list(PREFERRED_LEGAL_CLAUSE_MODELS)
     tried: list[str] = []
     tried_set: set[str] = set()
@@ -840,7 +865,9 @@ def generate_legal_clauses_from_text(
             attempt_errors.append(f"{model_name}: TimeoutError ({timeout_seconds}초 응답 초과)")
             if idx >= len(candidate_queue) and not discovered_once:
                 discovered_once = True
-                candidate_queue.extend(_discover_extra_models(tried_set))
+                _, list_err = _merge_autodiscovered_models(candidate_queue, idx, tried_set, api_key)
+                if list_err:
+                    attempt_errors.append(f"models.list(): {list_err}")
             if idx < len(candidate_queue):
                 time.sleep(RETRY_DELAY_SECONDS)
             continue
@@ -848,16 +875,19 @@ def generate_legal_clauses_from_text(
             err_detail = f"{type(exc).__name__}: {exc}"
             msg_u = err_detail.upper()
             attempt_errors.append(f"{model_name}: {err_detail}")
-            is_retryable = any(
+            is_not_found = "404" in msg_u or "NOT_FOUND" in msg_u or "NOT FOUND" in msg_u
+            is_retryable = is_not_found or any(
                 k in msg_u
-                for k in ("504", "DEADLINE", "TIMEOUT", "503", "UNAVAILABLE", "429", "RESOURCE_EXHAUSTED", "502", "500", "404", "NOT_FOUND")
+                for k in ("504", "DEADLINE", "TIMEOUT", "503", "UNAVAILABLE", "429", "RESOURCE_EXHAUSTED", "502", "500")
             )
             if is_retryable:
-                if idx >= len(candidate_queue) and not discovered_once:
+                if (is_not_found or idx >= len(candidate_queue)) and not discovered_once:
                     discovered_once = True
-                    candidate_queue.extend(_discover_extra_models(tried_set))
+                    _, list_err = _merge_autodiscovered_models(candidate_queue, idx, tried_set, api_key)
+                    if list_err:
+                        attempt_errors.append(f"models.list(): {list_err}")
                 if idx < len(candidate_queue):
-                    if "404" not in msg_u and "NOT_FOUND" not in msg_u:
+                    if not is_not_found:
                         time.sleep(RETRY_DELAY_SECONDS)
                     continue
             else:
