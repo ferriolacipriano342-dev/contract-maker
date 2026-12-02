@@ -718,7 +718,7 @@ def _prepare_html_for_pdf_engine(html_str: str) -> str:
     <style>
       @page {
         size: A4 portrait;
-        margin: 9mm;
+        margin: 8mm 9mm;
       }
       html, body {
         background: #ffffff !important;
@@ -843,10 +843,11 @@ def render_disclosure_html(disc_context: dict[str, Any], include_print_toolbar: 
     ctx = dict(disc_context)
     ctx["include_print_toolbar"] = include_print_toolbar
     html_out = template.render(**ctx)
-    # 미리보기 zoom/scale 슬롯과 100% 호환되도록 각 .disc-page를 .page-scale-slot + .a4-page로 보강
-    html_out = html_out.replace(
-        '<div class="disc-page">',
-        '<div class="page-scale-slot"><div class="a4-page disc-page">',
+    # 미리보기 zoom/scale 슬롯과 100% 호환되도록 각 .disc-page(...)를 .page-scale-slot + .a4-page로 보강
+    html_out = re.sub(
+        r'<div class="disc-page([^"]*)">',
+        r'<div class="page-scale-slot"><div class="a4-page disc-page\1">',
+        html_out,
     )
     # 각 disc-page 닫힘 보정: paper-footer 직후 </div>에 닫힘 </div> 추가
     html_out = re.sub(
