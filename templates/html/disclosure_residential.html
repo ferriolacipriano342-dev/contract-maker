@@ -1,0 +1,570 @@
+{% extends "_base_disclosure.html" %}
+{% block pages %}
+<!-- ==================== 제1쪽 ==================== -->
+<div class="disc-page">
+  <div class="top-meta-row">
+    <span class="top-meta-left">■ 공인중개사법 시행규칙 [별지 제20호서식] &lt;개정 2026. 8. 11.&gt;</span>
+    <span>({{ total_pages }}쪽 중 제1쪽)</span>
+  </div>
+  <div class="doc-title">중개대상물 확인ㆍ설명서[Ⅰ] (주거용 건축물)</div>
+  <div class="doc-subtitle">
+    ( 주택 유형: {{ chk_house_single }} 단독주택 &nbsp; {{ chk_house_multi }} 공동주택 &nbsp; {{ chk_house_officetel }} 주거용 오피스텔 )<br>
+    ( 거래 형태: {{ chk_deal_sale }} 매매ㆍ교환 &nbsp;&nbsp; {{ chk_deal_lease }} 임대 )
+  </div>
+
+  <table class="ftbl">
+    <colgroup><col style="width:13%"><col style="width:16%"><col style="width:71%"></colgroup>
+    <tr>
+      <th rowspan="2">확인ㆍ설명<br>자료</th>
+      <td class="lbl">확인ㆍ설명<br>근거자료 등</td>
+      <td class="chk-line">
+        <span class="chk-item">{{ chk_ev_reg_cert }} 등기권리증</span>
+        <span class="chk-item">{{ chk_ev_registry }} 등기사항증명서</span>
+        <span class="chk-item">{{ chk_ev_trust }} 신탁원부</span>
+        <span class="chk-item">{{ chk_ev_land }} 토지대장</span><br>
+        <span class="chk-item">{{ chk_ev_bldg }} 건축물대장</span>
+        <span class="chk-item">{{ chk_ev_cadastral }} 지적도</span>
+        <span class="chk-item">{{ chk_ev_forest }} 임야도</span>
+        <span class="chk-item">{{ chk_ev_useplan }} 토지이용계획확인서</span><br>
+        <span class="chk-item">{{ chk_ev_fixeddate }} 확정일자 부여현황</span>
+        <span class="chk-item">{{ chk_ev_resident }} 전입세대확인서</span>
+        <span class="chk-item">{{ chk_ev_nat_tax }} 국세납세증명서</span><br>
+        <span class="chk-item">{{ chk_ev_loc_tax }} 지방세납세증명서</span>
+        <span class="chk-item">{{ chk_ev_other }} 그 밖의 자료({{ evidence_other or '                    ' }})</span>
+      </td>
+    </tr>
+    <tr>
+      <td class="lbl">대상물건의 상태에<br>관한 자료요구 사항</td>
+      <td class="val" style="min-height:22px;">{{ material_request_note }}</td>
+    </tr>
+  </table>
+
+  <table class="ftbl">
+    <colgroup><col style="width:20%"><col style="width:80%"></colgroup>
+    <tr><th colspan="2" class="caution-hdr">유 의 사 항</th></tr>
+    <tr>
+      <td class="lbl">개업공인중개사의<br>확인ㆍ설명 의무</td>
+      <td>개업공인중개사는 중개대상물에 관한 권리를 취득하려는 중개의뢰인에게 성실ㆍ정확하게 설명하고, 토지대장 등본, 등기사항증명서 등 설명의 근거자료를 제시해야 합니다.</td>
+    </tr>
+    <tr>
+      <td class="lbl">실제 거래가격 신고</td>
+      <td>「부동산 거래신고 등에 관한 법률」 제3조 및 같은 법 시행령 별표 1 제1호마목에 따른 실제 거래가격은 매수인이 매수한 부동산을 양도하는 경우 「소득세법」 제97조제1항 및 제7항과 같은 법 시행령 제163조제11항제2호에 따라 취득 당시의 실제 거래가액으로 보아 양도차익이 계산될 수 있음을 유의하시기 바랍니다.</td>
+    </tr>
+  </table>
+
+  <div class="sec-heading">Ⅰ. 개업공인중개사 기본 확인사항</div>
+
+  <table class="ftbl">
+    <colgroup>
+      <col style="width:12%"><col style="width:10%"><col style="width:17%"><col style="width:17%"><col style="width:10%"><col style="width:15%"><col style="width:19%">
+    </colgroup>
+    <tr>
+      <th rowspan="9">① 대상물건의<br>표시</th>
+      <th rowspan="3">토지</th>
+      <td class="lbl">소재지</td>
+      <td colspan="4" class="val">{{ address }}</td>
+    </tr>
+    <tr>
+      <td rowspan="2" class="lbl">면적(㎡)</td>
+      <td rowspan="2" class="val">{{ land_area }}</td>
+      <td rowspan="2" class="lbl">지목</td>
+      <td class="lbl">공부(公簿)상 지목</td>
+      <td class="val">{{ land_category }}</td>
+    </tr>
+    <tr>
+      <td class="lbl">실제 이용 상태</td>
+      <td class="val">{{ actual_land_status }}</td>
+    </tr>
+    <tr>
+      <th rowspan="6">건축물</th>
+      <td class="lbl">전용면적(㎡)</td>
+      <td class="val">{{ net_area }}</td>
+      <td colspan="2" class="lbl">대지지분(㎡)</td>
+      <td class="val">{{ land_share }}</td>
+    </tr>
+    <tr>
+      <td rowspan="2" class="lbl">준공년도<br>(증개축년도)</td>
+      <td rowspan="2" class="val">{{ completion_year }}</td>
+      <td rowspan="2" class="lbl">용도</td>
+      <td class="lbl">건축물대장상 용도</td>
+      <td class="val">{{ building_use }}</td>
+    </tr>
+    <tr>
+      <td class="lbl">실제 용도</td>
+      <td class="val">{{ actual_building_use }}</td>
+    </tr>
+    <tr>
+      <td class="lbl">구조</td>
+      <td class="val">{{ building_structure }}</td>
+      <td class="lbl">방향</td>
+      <td class="val">{{ direction }}</td>
+      <td>(기준: {{ direction_basis }})</td>
+    </tr>
+    <tr>
+      <td class="lbl">내진설계 적용여부</td>
+      <td class="val">{{ seismic_design }}</td>
+      <td colspan="2" class="lbl">내진능력</td>
+      <td class="val">{{ seismic_capacity }}</td>
+    </tr>
+    <tr>
+      <td class="lbl">건축물대장상<br>위반건축물 여부</td>
+      <td>{{ chk_viol_bad }} 위반 &nbsp; {{ chk_viol_ok }} 적법</td>
+      <td class="lbl">위반내용</td>
+      <td colspan="2" class="val">{{ violation_detail }}</td>
+    </tr>
+  </table>
+
+  <table class="ftbl">
+    <colgroup><col style="width:12%"><col style="width:12%"><col style="width:10%"><col style="width:28%"><col style="width:10%"><col style="width:28%"></colgroup>
+    <tr>
+      <th rowspan="6">② 권리관계</th>
+      <th rowspan="3">등기부<br>기재사항</th>
+      <th colspan="2">소유권에 관한 사항</th>
+      <th colspan="2">소유권 외의 권리사항</th>
+    </tr>
+    <tr>
+      <td class="lbl">토지</td>
+      <td class="val">{{ land_ownership }}</td>
+      <td class="lbl">토지</td>
+      <td class="val">{{ land_other_rights }}</td>
+    </tr>
+    <tr>
+      <td class="lbl">건축물</td>
+      <td class="val">{{ building_ownership }}</td>
+      <td class="lbl">건축물</td>
+      <td class="val">{{ building_other_rights }}</td>
+    </tr>
+    <tr>
+      <td class="lbl">신탁등기 여부</td>
+      <td colspan="4">{{ chk_trust_yes }} 확인 &nbsp;&nbsp; {{ chk_trust_exp }} 유효한 임대차계약 여부 등 주요내용 설명 &nbsp;&nbsp; {{ chk_trust_none }} 해당 없음</td>
+    </tr>
+    <tr>
+      <td class="lbl">공동담보 여부</td>
+      <td colspan="4">{{ chk_jm_yes }} 확인 &nbsp;&nbsp; {{ chk_jm_exp }} 공동담보 목록 등 선순위권리관계 설명 &nbsp;&nbsp; {{ chk_jm_none }} 해당 없음</td>
+    </tr>
+    <tr>
+      <td class="lbl">계약갱신요구권<br>행사 여부</td>
+      <td colspan="4">{{ chk_renew_yes }} 서류 확인(첨부) &nbsp;&nbsp;&nbsp; {{ chk_renew_no }} 서류 미확인 &nbsp;&nbsp;&nbsp; {{ chk_renew_na }} 해당 없음</td>
+    </tr>
+  </table>
+
+  <table class="ftbl">
+    <colgroup><col style="width:12%"><col style="width:12%"><col style="width:14%"><col style="width:32%"><col style="width:15%"><col style="width:15%"></colgroup>
+    <tr>
+      <th rowspan="6">③ 토지이용<br>계획, 공법상<br>이용제한 및<br>거래규제에<br>관한 사항<br>(토지)</th>
+      <th rowspan="3">지역ㆍ지구</th>
+      <td class="lbl">용도지역</td>
+      <td class="val">{{ land_zoning }}</td>
+      <td class="lbl">건폐율 상한</td>
+      <td class="lbl">용적률 상한</td>
+    </tr>
+    <tr>
+      <td class="lbl">용도지구</td>
+      <td class="val">{{ land_use_district }}</td>
+      <td rowspan="2" class="val" style="text-align:right;">{{ building_coverage_limit }} %</td>
+      <td rowspan="2" class="val" style="text-align:right;">{{ floor_area_ratio_limit }} %</td>
+    </tr>
+    <tr>
+      <td class="lbl">용도구역</td>
+      <td class="val">{{ land_use_zone }}</td>
+    </tr>
+    <tr>
+      <td rowspan="2" class="lbl">도시ㆍ군<br>계획 시설</td>
+      <td rowspan="2" class="val">{{ city_plan_facility }}</td>
+      <td class="lbl">허가ㆍ신고 구역 여부</td>
+      <td colspan="2">{{ chk_permit_zone }} 토지거래허가구역</td>
+    </tr>
+    <tr>
+      <td class="lbl">투기지역 여부</td>
+      <td colspan="2">{{ chk_spec_land }} 토지투기지역 {{ chk_spec_house }} 주택투기지역 {{ chk_spec_over }} 투기과열지구</td>
+    </tr>
+    <tr>
+      <td colspan="2" class="lbl">지구단위계획구역, 그 밖의<br>도시ㆍ군관리계획</td>
+      <td class="val">{{ district_unit_plan }}</td>
+      <td class="lbl">그 밖의 이용제한<br>및 거래규제사항</td>
+      <td class="val">{{ other_use_restrictions }}</td>
+    </tr>
+  </table>
+
+  <div class="paper-footer">210mm×297mm[백상지(80g/㎡) 또는 중질지(80g/㎡)]</div>
+</div>
+
+<!-- ==================== 제2쪽 ==================== -->
+<div class="disc-page">
+  <div class="top-meta-row">
+    <span></span>
+    <span>({{ total_pages }}쪽 중 제2쪽)</span>
+  </div>
+
+  <table class="ftbl">
+    <colgroup><col style="width:12%"><col style="width:16%"><col style="width:10%"><col style="width:36%"><col style="width:26%"></colgroup>
+    <tr>
+      <th rowspan="7">④ 임대차<br>확인사항</th>
+      <td class="lbl">확정일자 부여현황 정보</td>
+      <td colspan="3">{{ chk_fd_sub }} 임대인 자료 제출 &nbsp;&nbsp; {{ chk_fd_agree }} 열람 동의 &nbsp;&nbsp; {{ chk_fd_exp }} 임차인 권리 설명</td>
+    </tr>
+    <tr>
+      <td class="lbl">국세 및 지방세 체납정보</td>
+      <td colspan="3">{{ chk_tx_sub }} 임대인 자료 제출 &nbsp;&nbsp; {{ chk_tx_agree }} 열람 동의 &nbsp;&nbsp; {{ chk_tx_exp }} 임차인 권리 설명</td>
+    </tr>
+    <tr>
+      <td class="lbl">전입세대 확인서</td>
+      <td colspan="3">{{ chk_res_yes }} 확인(확인서류 첨부) &nbsp;&nbsp; {{ chk_res_no }} 미확인(열람ㆍ교부 신청방법 설명) &nbsp;&nbsp; {{ chk_res_na }} 해당 없음</td>
+    </tr>
+    <tr>
+      <td class="lbl">최우선변제금</td>
+      <td colspan="3">소액임차인범위: <strong style="display:inline-block;min-width:65px;text-align:right;">{{ small_tenant_limit }}</strong> 만원 이하 &nbsp;&nbsp;&nbsp;&nbsp; 최우선변제금액: <strong style="display:inline-block;min-width:65px;text-align:right;">{{ priority_repay_amount }}</strong> 만원 이하</td>
+    </tr>
+    <tr>
+      <td rowspan="3" class="lbl">민간임대<br>등록여부</td>
+      <td rowspan="2" class="lbl">등록</td>
+      <td>
+        {{ chk_pr_long }} 장기일반민간임대주택 &nbsp; {{ chk_pr_pub }} 공공지원민간임대주택<br>
+        {{ chk_pr_other }} 그 밖의 유형({{ private_rental_other }})
+      </td>
+      <td>{{ chk_pr_guar }} 임대보증금 보증 설명</td>
+    </tr>
+    <tr>
+      <td>임대의무기간: {{ private_rental_period }}</td>
+      <td>임대개시일: {{ private_rental_start_date }}</td>
+    </tr>
+    <tr>
+      <td class="lbl">미등록</td>
+      <td colspan="2">{{ chk_pr_none }} 해당사항 없음</td>
+    </tr>
+  </table>
+
+  <table class="ftbl">
+    <colgroup><col style="width:48%"><col style="width:18%"><col style="width:34%"></colgroup>
+    <tr>
+      <td rowspan="4" style="font-weight:600;padding:6px 8px;">개업공인중개사가 “④ 임대차 확인사항”을 임대인 및 임차인에게 설명하였음을 확인함</td>
+      <td class="lbl">임대인</td>
+      <td class="seal-cell">(서명 또는 날인)</td>
+    </tr>
+    <tr>
+      <td class="lbl">임차인</td>
+      <td class="seal-cell">(서명 또는 날인)</td>
+    </tr>
+    <tr>
+      <td class="lbl">개업공인중개사</td>
+      <td class="seal-cell">(서명 또는 날인)</td>
+    </tr>
+    <tr>
+      <td class="lbl">개업공인중개사</td>
+      <td class="seal-cell">(서명 또는 날인)</td>
+    </tr>
+  </table>
+
+  <div class="note-box">
+    ※ 민간임대주택의 임대사업자는 「민간임대주택에 관한 특별법」 제49조에 따라 임대보증금에 대한 보증에 가입해야 합니다.<br>
+    ※ 임차인은 주택도시보증공사(HUG) 등이 운영하는 전세보증금반환보증에 가입할 것을 권고합니다.<br>
+    ※ 임대차 계약 후 「부동산 거래신고 등에 관한 법률」 제6조의2에 따라 30일 이내 신고해야 합니다(신고 시 확정일자 자동부여).<br>
+    ※ 최우선변제금은 근저당권 등 선순위 담보물권 설정 당시의 소액임차인범위 및 최우선변제금액을 기준으로 합니다.
+  </div>
+
+  <table class="ftbl">
+    <colgroup><col style="width:12%"><col style="width:14%"><col style="width:12%"><col style="width:62%"></colgroup>
+    <tr>
+      <th rowspan="7">⑤ 입지조건</th>
+      <td class="lbl">도로와의 관계</td>
+      <td colspan="2">
+        ( {{ road_width_1 or '    ' }} m × {{ road_width_2 or '    ' }} m ) 도로에 접함 &nbsp;
+        {{ chk_road_paved }} 포장 &nbsp; {{ chk_road_unpaved }} 비포장 &nbsp;&nbsp;|&nbsp;&nbsp;
+        접근성: {{ chk_access_easy }} 용이함 &nbsp; {{ chk_access_hard }} 불편함
+      </td>
+    </tr>
+    <tr>
+      <td rowspan="2" class="lbl">대중교통</td>
+      <td class="lbl">버스</td>
+      <td>( {{ bus_stop or '            ' }} ) 정류장, 소요시간: ( {{ chk_bus_walk }} 도보 &nbsp; {{ chk_bus_car }} 차량 ) 약 {{ bus_min or '    ' }} 분</td>
+    </tr>
+    <tr>
+      <td class="lbl">지하철</td>
+      <td>( {{ subway_station or '            ' }} ) 역, 소요시간: ( {{ chk_sub_walk }} 도보 &nbsp; {{ chk_sub_car }} 차량 ) 약 {{ subway_min or '    ' }} 분</td>
+    </tr>
+    <tr>
+      <td class="lbl">주차장</td>
+      <td colspan="2">
+        {{ chk_park_none }} 없음 &nbsp; {{ chk_park_priv }} 전용주차시설 &nbsp; {{ chk_park_pub }} 공동주차시설 &nbsp;
+        {{ chk_park_other }} 그 밖의 주차시설({{ parking_other }})
+      </td>
+    </tr>
+    <tr>
+      <td rowspan="3" class="lbl">교육시설</td>
+      <td class="lbl">초등학교</td>
+      <td>( {{ elem_school or '            ' }} ) 학교, 소요시간: ( {{ chk_elem_walk }} 도보 &nbsp; {{ chk_elem_car }} 차량 ) 약 {{ elem_min or '    ' }} 분</td>
+    </tr>
+    <tr>
+      <td class="lbl">중학교</td>
+      <td>( {{ mid_school or '            ' }} ) 학교, 소요시간: ( {{ chk_mid_walk }} 도보 &nbsp; {{ chk_mid_car }} 차량 ) 약 {{ mid_min or '    ' }} 분</td>
+    </tr>
+    <tr>
+      <td class="lbl">고등학교</td>
+      <td>( {{ high_school or '            ' }} ) 학교, 소요시간: ( {{ chk_high_walk }} 도보 &nbsp; {{ chk_high_car }} 차량 ) 약 {{ high_min or '    ' }} 분</td>
+    </tr>
+  </table>
+
+  <table class="ftbl">
+    <colgroup><col style="width:12%"><col style="width:14%"><col style="width:74%"></colgroup>
+    <tr>
+      <th rowspan="2">⑥ 관리에<br>관한 사항</th>
+      <td class="lbl">경비실 / 관리주체</td>
+      <td>
+        경비실: {{ chk_sec_yes }} 있음 &nbsp; {{ chk_sec_no }} 없음 &nbsp;&nbsp;|&nbsp;&nbsp;
+        관리주체: {{ chk_mgmt_out }} 위탁관리 &nbsp; {{ chk_mgmt_self }} 자체관리 &nbsp; {{ chk_mgmt_other }} 그 밖의 유형
+      </td>
+    </tr>
+    <tr>
+      <td class="lbl">관리비</td>
+      <td class="chk-line">
+        <strong>관리비 금액:</strong> 총 {{ mgmt_fee_total or '              원' }} &nbsp;&nbsp;&nbsp;
+        <strong>공동관리비 금액:</strong> 총 {{ mgmt_fee_common or '              원' }}<br>
+        <strong>관리비 포함 비목:</strong> {{ chk_mi_elec }} 전기료 {{ chk_mi_water }} 수도료 {{ chk_mi_gas }} 가스사용료 {{ chk_mi_heat }} 난방비 {{ chk_mi_net }} 인터넷 사용료 {{ chk_mi_tv }} TV 수신료 {{ chk_mi_other }} 그 밖의 비목({{ mgmt_fee_included_other }})<br>
+        <strong>사용량/비용 확인가능 비목:</strong> {{ chk_mv_elec }} 전기료 {{ chk_mv_water }} 수도료 {{ chk_mv_gas }} 가스사용료 {{ chk_mv_heat }} 난방비 {{ chk_mv_net }} 인터넷 사용료 {{ chk_mv_tv }} TV 수신료 {{ chk_mv_other }} 그 밖의 비목({{ mgmt_fee_verifiable_other }})<br>
+        <strong>관리비 부과방식:</strong> {{ chk_mm_lessor }} 임대인이 직접 부과 &nbsp; {{ chk_mm_rule }} 관리규약에 따라 부과 &nbsp; {{ chk_mm_other }} 그 밖의 부과 방식({{ mgmt_fee_method_other }})
+      </td>
+    </tr>
+  </table>
+
+  <table class="ftbl">
+    <colgroup><col style="width:20%"><col style="width:80%"></colgroup>
+    <tr>
+      <th>⑦ 비선호시설(1km이내)</th>
+      <td>{{ chk_undes_no }} 없음 &nbsp;&nbsp;&nbsp; {{ chk_undes_yes }} 있음 (종류 및 위치: {{ undesirable_detail }})</td>
+    </tr>
+  </table>
+
+  <table class="ftbl">
+    <colgroup><col style="width:20%"><col style="width:18%"><col style="width:24%"><col style="width:16%"><col style="width:22%"></colgroup>
+    <tr>
+      <th rowspan="2">⑧ 거래예정금액 등</th>
+      <td class="lbl">거래예정금액</td>
+      <td colspan="3" class="val-accent">{{ expected_amount_str }}</td>
+    </tr>
+    <tr>
+      <td class="lbl">개별공시지가(㎡당)</td>
+      <td class="val">{{ official_land_price }}</td>
+      <td class="lbl">건물(주택)공시가격</td>
+      <td class="val">{{ official_building_price }}</td>
+    </tr>
+  </table>
+
+  <table class="ftbl">
+    <colgroup><col style="width:20%"><col style="width:12%"><col style="width:14%"><col style="width:14%"><col style="width:14%"><col style="width:13%"><col style="width:13%"></colgroup>
+    <tr>
+      <th rowspan="2">⑨ 취득 시 부담할<br>조세의 종류 및 세율</th>
+      <td class="lbl">취득세</td>
+      <td class="val" style="text-align:right;">{{ acq_tax_rate }} %</td>
+      <td class="lbl">농어촌특별세</td>
+      <td class="val" style="text-align:right;">{{ rural_tax_rate }} %</td>
+      <td class="lbl">지방교육세</td>
+      <td class="val" style="text-align:right;">{{ edu_tax_rate }} %</td>
+    </tr>
+    <tr>
+      <td colspan="6" style="font-size:7.2pt;color:#334155;">※ 재산세와 종합부동산세는 6월 1일 기준으로 대상물건 소유자가 납세의무를 부담합니다.</td>
+    </tr>
+  </table>
+
+  <div class="paper-footer">REALTY FLOW 법정서식 자동 연동 (주거용 [Ⅰ])</div>
+</div>
+
+<!-- ==================== 제3쪽 ==================== -->
+<div class="disc-page">
+  <div class="top-meta-row">
+    <span></span>
+    <span>({{ total_pages }}쪽 중 제3쪽)</span>
+  </div>
+  <div class="sec-heading">Ⅱ. 개업공인중개사 세부 확인사항</div>
+
+  <table class="ftbl">
+    <colgroup><col style="width:100%"></colgroup>
+    <tr><th style="text-align:left;padding-left:6px;">⑩ 실제 권리관계 또는 공시되지 않은 물건의 권리 사항</th></tr>
+    <tr><td class="val" style="height:56px;vertical-align:top;padding:5px 7px;">{{ unrecorded_rights_note }}</td></tr>
+  </table>
+
+  <table class="ftbl">
+    <colgroup><col style="width:12%"><col style="width:14%"><col style="width:14%"><col style="width:60%"></colgroup>
+    <tr>
+      <th rowspan="10">⑪ 내부ㆍ외부<br>시설물의 상태<br>(건축물)</th>
+      <td rowspan="2" class="lbl">수도</td>
+      <td class="lbl">파손 여부</td>
+      <td>{{ chk_wd_no }} 없음 &nbsp;&nbsp; {{ chk_wd_yes }} 있음 (위치: {{ water_damage_loc }})</td>
+    </tr>
+    <tr>
+      <td class="lbl">용수량</td>
+      <td>{{ chk_wp_ok }} 정상 &nbsp;&nbsp; {{ chk_wp_low }} 부족함 (위치: {{ water_pressure_loc }})</td>
+    </tr>
+    <tr>
+      <td class="lbl">전기</td>
+      <td class="lbl">공급상태</td>
+      <td>{{ chk_el_ok }} 정상 &nbsp;&nbsp; {{ chk_el_rep }} 교체 필요 (교체할 부분: {{ electric_detail }})</td>
+    </tr>
+    <tr>
+      <td class="lbl">가스(취사용)</td>
+      <td class="lbl">공급방식</td>
+      <td>{{ chk_gas_city }} 도시가스 &nbsp;&nbsp; {{ chk_gas_other }} 그 밖의 방식 ({{ gas_other }})</td>
+    </tr>
+    <tr>
+      <td class="lbl">소방</td>
+      <td class="lbl">단독경보형<br>감지기</td>
+      <td>
+        {{ chk_sd_no }} 없음 &nbsp;&nbsp; {{ chk_sd_yes }} 있음 (수량: {{ smoke_detector_qty or '   ' }} 개)<br>
+        <span style="font-size:6.8pt;color:#475569;">※ 아파트(주택으로 사용하는 층수가 5개층 이상인 주택)를 제외한 주택의 경우만 적습니다.</span>
+      </td>
+    </tr>
+    <tr>
+      <td rowspan="2" class="lbl">난방방식 및<br>연료공급</td>
+      <td class="lbl">공급방식</td>
+      <td>
+        {{ chk_hs_cent }} 중앙공급 &nbsp; {{ chk_hs_ind }} 개별공급 &nbsp; {{ chk_hs_dist }} 지역난방<br>
+        시설작동: {{ chk_ho_ok }} 정상 &nbsp; {{ chk_ho_rep }} 수선 필요({{ heating_repair_note }}) &nbsp;|&nbsp;
+        개별공급 사용연한({{ heating_years }}) {{ chk_hy_unk }} 확인불가
+      </td>
+    </tr>
+    <tr>
+      <td class="lbl">종류</td>
+      <td>{{ chk_hf_gas }} 도시가스 &nbsp; {{ chk_hf_oil }} 기름 &nbsp; {{ chk_hf_lpg }} 프로판가스 &nbsp; {{ chk_hf_coal }} 연탄 &nbsp; {{ chk_hf_other }} 그 밖의 종류({{ heating_fuel_other }})</td>
+    </tr>
+    <tr>
+      <td class="lbl">승강기</td>
+      <td colspan="2">{{ chk_ev_yes }} 있음 ( {{ chk_ev_good }} 양호 &nbsp; {{ chk_ev_bad }} 불량 ) &nbsp;&nbsp;&nbsp; {{ chk_ev_no }} 없음</td>
+    </tr>
+    <tr>
+      <td class="lbl">배수</td>
+      <td colspan="2">{{ chk_dr_ok }} 정상 &nbsp;&nbsp;&nbsp; {{ chk_dr_rep }} 수선 필요 ({{ drainage_note }})</td>
+    </tr>
+    <tr>
+      <td class="lbl">그 밖의 시설물</td>
+      <td colspan="2" class="val">{{ other_facilities_note }}</td>
+    </tr>
+  </table>
+
+  <table class="ftbl">
+    <colgroup><col style="width:12%"><col style="width:14%"><col style="width:14%"><col style="width:60%"></colgroup>
+    <tr>
+      <th rowspan="4">⑫ 벽면ㆍ<br>바닥면 및<br>도배 상태</th>
+      <td rowspan="2" class="lbl">벽면</td>
+      <td class="lbl">균열</td>
+      <td>{{ chk_wc_no }} 없음 &nbsp;&nbsp; {{ chk_wc_yes }} 있음 (위치: {{ wall_crack_loc }})</td>
+    </tr>
+    <tr>
+      <td class="lbl">누수</td>
+      <td>{{ chk_wl_no }} 없음 &nbsp;&nbsp; {{ chk_wl_yes }} 있음 (위치: {{ wall_leak_loc }})</td>
+    </tr>
+    <tr>
+      <td class="lbl">바닥면</td>
+      <td colspan="2">{{ chk_fl_clean }} 깨끗함 &nbsp;&nbsp; {{ chk_fl_norm }} 보통임 &nbsp;&nbsp; {{ chk_fl_rep }} 수리 필요 (위치: {{ floor_loc }})</td>
+    </tr>
+    <tr>
+      <td class="lbl">도배</td>
+      <td colspan="2">{{ chk_wp_clean }} 깨끗함 &nbsp;&nbsp; {{ chk_wp_norm }} 보통임 &nbsp;&nbsp; {{ chk_wp_need }} 도배 필요</td>
+    </tr>
+  </table>
+
+  <table class="ftbl">
+    <colgroup><col style="width:12%"><col style="width:14%"><col style="width:74%"></colgroup>
+    <tr>
+      <th rowspan="2">⑬ 환경조건</th>
+      <td class="lbl">일조량</td>
+      <td>{{ chk_sun_rich }} 풍부함 &nbsp;&nbsp; {{ chk_sun_norm }} 보통임 &nbsp;&nbsp; {{ chk_sun_poor }} 불충분 (이유: {{ sunlight_reason }})</td>
+    </tr>
+    <tr>
+      <td class="lbl">소음 / 진동</td>
+      <td>
+        <strong>소음:</strong> {{ chk_ns_low }} 아주 작음 {{ chk_ns_norm }} 보통임 {{ chk_ns_high }} 심한 편임 &nbsp;&nbsp;|&nbsp;&nbsp;
+        <strong>진동:</strong> {{ chk_vb_low }} 아주 작음 {{ chk_vb_norm }} 보통임 {{ chk_vb_high }} 심한 편임
+      </td>
+    </tr>
+  </table>
+
+  <table class="ftbl">
+    <colgroup><col style="width:12%"><col style="width:14%"><col style="width:74%"></colgroup>
+    <tr>
+      <th>⑭ 현장안내</th>
+      <td class="lbl">현장안내자</td>
+      <td>
+        {{ chk_sg_open }} 개업공인중개사 &nbsp;&nbsp; {{ chk_sg_assoc }} 소속공인중개사 &nbsp;&nbsp;
+        {{ chk_sg_assist }} 중개보조원(신분고지 여부: {{ chk_as_yes }} 예 &nbsp; {{ chk_as_no }} 아니오) &nbsp;&nbsp;
+        {{ chk_sg_na }} 해당 없음
+      </td>
+    </tr>
+  </table>
+
+  <div class="note-box">
+    ※ “중개보조원”이란 공인중개사가 아닌 사람으로서 개업공인중개사에 소속되어 중개대상물에 대한 현장안내 및 일반서무 등 개업공인중개사의 중개업무와 관련된 단순한 업무를 보조하는 사람을 말합니다.<br>
+    ※ 중개보조원은 「공인중개사법」 제18조의4에 따라 현장안내 등 중개업무를 보조하는 경우 중개의뢰인에게 본인이 중개보조원이라는 사실을 미리 알려야 합니다.
+  </div>
+
+  <div class="paper-footer">REALTY FLOW 법정서식 자동 연동 (주거용 [Ⅰ])</div>
+</div>
+
+<!-- ==================== 제4쪽 ==================== -->
+<div class="disc-page">
+  <div class="top-meta-row">
+    <span></span>
+    <span>({{ total_pages }}쪽 중 제4쪽)</span>
+  </div>
+  <div class="sec-heading">Ⅲ. 중개보수 등에 관한 사항</div>
+
+  <table class="ftbl">
+    <colgroup><col style="width:16%"><col style="width:13%"><col style="width:27%"><col style="width:44%"></colgroup>
+    <tr>
+      <th rowspan="4">⑮ 중개보수<br>및 실비의<br>금액과<br>산출내역</th>
+      <td class="lbl">중개보수</td>
+      <td class="val-accent" style="text-align:right;">{{ fee_amount_str }}</td>
+      <td rowspan="4" style="vertical-align:top;padding:5px 7px;">
+        <strong>&lt;산출내역&gt;</strong><br>
+        중개보수: {{ fee_formula }}<br>
+        실&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;비: {{ actual_expenses_note }}<br><br>
+        <span style="font-size:7pt;color:#475569;">※ 중개보수는 시ㆍ도 조례로 정한 요율한도에서 중개의뢰인과 개업공인중개사가 서로 협의하여 결정하며 부가가치세는 별도로 부과될 수 있습니다.</span>
+      </td>
+    </tr>
+    <tr>
+      <td class="lbl">실비</td>
+      <td class="val" style="text-align:right;">{{ actual_expenses_str }}</td>
+    </tr>
+    <tr>
+      <td class="lbl">계</td>
+      <td class="val-accent" style="text-align:right;">{{ fee_total_str }}</td>
+    </tr>
+    <tr>
+      <td class="lbl">지급시기</td>
+      <td class="val">{{ fee_payment_timing }}</td>
+    </tr>
+  </table>
+
+  {% include "_disclosure_signature.html" %}
+  <div class="paper-footer">210mm×297mm[백상지(80g/㎡) 또는 중질지(80g/㎡)]</div>
+</div>
+
+{% if include_guide %}
+<!-- ==================== 제5쪽 (작성방법) ==================== -->
+<div class="disc-page">
+  <div class="top-meta-row">
+    <span></span>
+    <span>({{ total_pages }}쪽 중 제5쪽)</span>
+  </div>
+  <div class="guide-title">작성방법(주거용 건축물)</div>
+  <div class="guide-body">
+    <h4>&lt;작성일반&gt;</h4>
+    <ol>
+      <li>“[ ]” 있는 항목은 해당하는 “[ ]” 안에 √로 표시합니다.</li>
+      <li>세부항목 작성 시 해당 내용을 작성란에 모두 작성할 수 없는 경우에는 별지로 작성하여 첨부하고, 해당란에는 “별지 참고”라고 적습니다.</li>
+    </ol>
+    <h4>&lt;세부항목 요약 (별지 제20호서식 개정 2026. 8. 11.)&gt;</h4>
+    <ol>
+      <li><strong>확인ㆍ설명자료:</strong> 개업공인중개사가 제시한 근거자료를 체크하고, 매도(임대)의뢰인에게 요구한 자료 및 제출/불응 여부를 적습니다.</li>
+      <li><strong>① 대상물건의 표시:</strong> 토지대장 및 건축물대장을 확인하여 적고, 방향은 주택의 주실(거실/안방) 기준, 내진설계/내진능력 확인 불가 시 ‘확인불가’로 적습니다.</li>
+      <li><strong>② 권리관계:</strong> 등기사항증명서 확인. 신탁등기 시 수탁자·신탁원부 번호 및 임대차 요건 설명, 공동담보 시 선순위 채권최고액 전체 확인·설명, 계약갱신요구권 행사 여부 확인(첨부)/미확인/해당없음을 표시합니다.</li>
+      <li><strong>③ 토지이용계획:</strong> 건폐율·용적률 상한은 시·군 조례 기준, 그 밖의 규제는 토지이용계획확인서 등을 확인합니다(임대차는 생략 가능).</li>
+      <li><strong>④ 임대차 확인사항:</strong> 확정일자 부여현황·국세/지방세 체납정보·전입세대확인서·최우선변제금(선순위 담보물권 설정일 기준)·민간임대 등록여부를 확인·설명하고 별도 서명란에 날인합니다.</li>
+      <li><strong>⑥ 관리비:</strong> 직전 1년간 월평균 관리비·공동관리비·포함 비목·확인가능 비목·부과방식을 표시합니다.</li>
+      <li><strong>⑦~⑨ 비선호시설·거래예정금액·취득세:</strong> 반경 1km 이내 기피시설, 거래예정금액·공시가격(임대차 생략 가능), 지방세법상 취득세율(임대차 제외)을 적습니다.</li>
+      <li><strong>⑩~⑭ 세부 확인사항:</strong> 미공시 권리관계, 수도·전기·가스·단독경보형감지기·난방·승강기·배수·벽면·바닥·도배·환경조건 및 <strong>⑭ 현장안내자(중개보조원 신분고지 여부)</strong>를 빠짐없이 적습니다.</li>
+      <li><strong>⑮ 중개보수:</strong> 거래예정금액(임대차: 보증금 + 월세×100, 5천만원 미만 시 보증금 + 월세×70) × 요율로 산출합니다.</li>
+    </ol>
+  </div>
+  <div class="paper-footer">210mm×297mm[백상지(80g/㎡) 또는 중질지(80g/㎡)]</div>
+</div>
+{% endif %}
+{% endblock %}

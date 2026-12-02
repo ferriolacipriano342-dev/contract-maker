@@ -1,0 +1,79 @@
+<div class="legal-confirm-text">
+  「공인중개사법」 제25조제3항 및 제30조제5항에 따라 거래당사자는 개업공인중개사로부터 위 중개대상물에 관한 확인ㆍ설명 및 손해배상책임의 보장에 관한 설명을 듣고, 같은 법 시행령 제21조제3항에 따른 본 확인ㆍ설명서와 같은 법 시행령 제24조제2항에 따른 손해배상책임 보장 증명서류(사본 또는 전자문서)를 수령합니다.
+</div>
+<div class="sign-date-row">
+  {{ sign_year }} 년 &nbsp; {{ sign_month }} 월 &nbsp; {{ sign_day }} 일
+</div>
+<table class="ftbl">
+  <colgroup>
+    <col style="width:12%">
+    <col style="width:12%">
+    <col style="width:32%">
+    <col style="width:12%">
+    <col style="width:32%">
+  </colgroup>
+  <tr>
+    <th rowspan="2">매도인<br>(임대인)</th>
+    <td class="lbl">주 소</td>
+    <td class="val">{{ p1_address }}</td>
+    <td class="lbl">성 명</td>
+    <td class="val"><div style="display:flex;justify-content:space-between;align-items:center;"><span>{{ p1_name }}</span><span class="seal-cell">(서명 또는 날인)</span></div></td>
+  </tr>
+  <tr>
+    <td class="lbl">생년월일</td>
+    <td class="val">{{ p1_birth }}</td>
+    <td class="lbl">전화번호</td>
+    <td class="val">{{ p1_phone }}</td>
+  </tr>
+  <tr>
+    <th rowspan="2">매수인<br>(임차인)</th>
+    <td class="lbl">주 소</td>
+    <td class="val">{{ p2_address }}</td>
+    <td class="lbl">성 명</td>
+    <td class="val"><div style="display:flex;justify-content:space-between;align-items:center;"><span>{{ p2_name }}</span><span class="seal-cell">(서명 또는 날인)</span></div></td>
+  </tr>
+  <tr>
+    <td class="lbl">생년월일</td>
+    <td class="val">{{ p2_birth }}</td>
+    <td class="lbl">전화번호</td>
+    <td class="val">{{ p2_phone }}</td>
+  </tr>
+  <tr>
+    <th rowspan="3">개업<br>공인중개사</th>
+    <td class="lbl">등록번호</td>
+    <td class="val">{{ broker1_reg_no }}</td>
+    <td class="lbl">성명(대표자)</td>
+    <td class="val"><div style="display:flex;justify-content:space-between;align-items:center;"><span>{{ broker1_rep }}</span><span class="seal-cell">(서명 및 날인)</span></div></td>
+  </tr>
+  <tr>
+    <td class="lbl">사무소 명칭</td>
+    <td class="val">{{ broker1_office }}</td>
+    <td class="lbl">소속공인중개사</td>
+    <td class="val"><div style="display:flex;justify-content:space-between;align-items:center;"><span>{{ broker1_associate }}</span><span class="seal-cell">(서명 및 날인)</span></div></td>
+  </tr>
+  <tr>
+    <td class="lbl">사무소 소재지</td>
+    <td class="val">{{ broker1_address }}</td>
+    <td class="lbl">전화번호</td>
+    <td class="val">{{ broker1_phone }}</td>
+  </tr>
+  <tr>
+    <th rowspan="3">개업<br>공인중개사</th>
+    <td class="lbl">등록번호</td>
+    <td class="val">{{ broker2_reg_no }}</td>
+    <td class="lbl">성명(대표자)</td>
+    <td class="val"><div style="display:flex;justify-content:space-between;align-items:center;"><span>{{ broker2_rep }}</span><span class="seal-cell">(서명 및 날인)</span></div></td>
+  </tr>
+  <tr>
+    <td class="lbl">사무소 명칭</td>
+    <td class="val">{{ broker2_office }}</td>
+    <td class="lbl">소속공인중개사</td>
+    <td class="val"><div style="display:flex;justify-content:space-between;align-items:center;"><span>{{ broker2_associate }}</span><span class="seal-cell">(서명 및 날인)</span></div></td>
+  </tr>
+  <tr>
+    <td class="lbl">사무소 소재지</td>
+    <td class="val">{{ broker2_address }}</td>
+    <td class="lbl">전화번호</td>
+    <td class="val">{{ broker2_phone }}</td>
+  </tr>
+</table>

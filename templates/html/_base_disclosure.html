@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{{ disc_meta.label }}</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
+  <style>
+    @page {
+      size: A4 portrait;
+      margin: 8mm 9mm;
+    }
+    * {
+      box-sizing: border-box;
+      -webkit-print-color-adjust: exact !important;
+      print-color-adjust: exact !important;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: #EEF2F7;
+      color: #0F172A;
+      font-family: "Pretendard", "Malgun Gothic", "맑은 고딕", "NanumGothic", "Noto Sans KR", sans-serif;
+      font-size: 8.2pt;
+      line-height: 1.32;
+    }
+    .print-toolbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 8px 14px;
+      background: #0F172A;
+      color: #F8FAFC;
+      font-size: 12px;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .print-toolbar .tb-title {
+      font-weight: 700;
+      color: #F8FAFC;
+    }
+    .print-toolbar button {
+      background: #2563EB;
+      color: #FFFFFF;
+      border: none;
+      border-radius: 6px;
+      padding: 6px 12px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .preview-wrapper {
+      padding: 10px 0 24px 0;
+    }
+    .page-scale-slot {
+      margin: 0 auto 14px auto;
+    }
+    .disc-page {
+      width: 210mm;
+      min-height: 297mm;
+      margin: 0 auto;
+      padding: 9mm 10mm 8mm 10mm;
+      background: #FFFFFF;
+      box-shadow: 0 4px 18px rgba(15, 23, 42, 0.12);
+      page-break-after: always;
+      break-after: page;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+    }
+    .disc-page:last-child {
+      page-break-after: auto;
+      break-after: auto;
+    }
+    .top-meta-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 7.4pt;
+      color: #334155;
+      margin-bottom: 3px;
+    }
+    .top-meta-left {
+      font-weight: 600;
+      color: {% if color_mode == 'bw' %}#111111{% else %}#1E3A5F{% endif %};
+    }
+    .doc-title {
+      text-align: center;
+      font-size: 14.5pt;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      color: #0F172A;
+      margin: 2px 0 3px 0;
+      white-space: nowrap;
+    }
+    .doc-subtitle {
+      text-align: center;
+      font-size: 9pt;
+      font-weight: 700;
+      color: #1E293B;
+      margin-bottom: 5px;
+      line-height: 1.45;
+    }
+    .sec-heading {
+      font-size: 9.2pt;
+      font-weight: 800;
+      color: {% if color_mode == 'bw' %}#000000{% else %}#0F172A{% endif %};
+      margin: 7px 0 3px 0;
+      padding-bottom: 2px;
+      border-bottom: 1.5px solid {% if color_mode == 'bw' %}#000000{% else %}#1E3A5F{% endif %};
+    }
+    table.ftbl {
+      width: 100%;
+      border-collapse: collapse;
+      table-layout: fixed;
+      margin-bottom: 4px;
+      border-top: 1.4px solid {% if color_mode == 'bw' %}#000000{% else %}#1E3A5F{% endif %};
+      border-bottom: 1.4px solid {% if color_mode == 'bw' %}#000000{% else %}#1E3A5F{% endif %};
+    }
+    table.ftbl th, table.ftbl td {
+      border: 0.7px solid {% if color_mode == 'bw' %}#333333{% else %}#64748B{% endif %};
+      padding: 2.6px 4.5px;
+      vertical-align: middle;
+      word-break: keep-all;
+      overflow-wrap: break-word;
+      font-size: 7.7pt;
+      line-height: 1.28;
+    }
+    table.ftbl th {
+      background: {% if color_mode == 'bw' %}#F3F4F6{% else %}#F1F5F9{% endif %};
+      font-weight: 700;
+      text-align: center;
+      color: #0F172A;
+    }
+    table.ftbl td {
+      background: #FFFFFF;
+      color: #0F172A;
+    }
+    table.ftbl td.lbl {
+      background: {% if color_mode == 'bw' %}#F8F8F8{% else %}#F8FAFC{% endif %};
+      text-align: center;
+      font-weight: 600;
+      color: #1E293B;
+    }
+    table.ftbl td.val {
+      color: {% if color_mode == 'bw' %}#000000{% else %}#0F172A{% endif %};
+      font-weight: 600;
+    }
+    table.ftbl td.val-accent {
+      color: {% if color_mode == 'bw' %}#000000{% else %}#1D4ED8{% endif %};
+      font-weight: 700;
+    }
+    table.ftbl th.caution-hdr {
+      background: {% if color_mode == 'bw' %}#E5E7EB{% else %}#E2E8F0{% endif %};
+      font-size: 8pt;
+      letter-spacing: 0.25em;
+      padding: 2.5px;
+    }
+    .chk-line {
+      line-height: 1.45;
+    }
+    .chk-item {
+      display: inline-block;
+      margin-right: 7px;
+      white-space: nowrap;
+    }
+    .note-box {
+      font-size: 7.2pt;
+      color: #334155;
+      line-height: 1.38;
+      margin: 4px 0 6px 0;
+      padding: 4px 6px;
+      background: {% if color_mode == 'bw' %}#F9FAFB{% else %}#F8FAFC{% endif %};
+      border: 0.6px solid #CBD5E1;
+      border-radius: 2px;
+    }
+    .legal-confirm-text {
+      font-size: 8pt;
+      line-height: 1.5;
+      color: #0F172A;
+      margin: 8px 0 6px 0;
+      text-align: justify;
+    }
+    .sign-date-row {
+      text-align: right;
+      font-size: 9pt;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      margin: 6px 12px 6px 0;
+    }
+    .seal-cell {
+      text-align: right;
+      color: #475569;
+      font-size: 7.2pt;
+      padding-right: 6px !important;
+    }
+    .paper-footer {
+      margin-top: auto;
+      text-align: right;
+      font-size: 6.9pt;
+      color: #64748B;
+      padding-top: 4px;
+    }
+    .guide-title {
+      text-align: center;
+      font-size: 10.5pt;
+      font-weight: 800;
+      background: {% if color_mode == 'bw' %}#E5E7EB{% else %}#E2E8F0{% endif %};
+      padding: 4px;
+      border-top: 1.5px solid #334155;
+      border-bottom: 1px solid #334155;
+      margin: 4px 0 8px 0;
+    }
+    .guide-body {
+      font-size: 7.4pt;
+      line-height: 1.46;
+      color: #1E293B;
+    }
+    .guide-body h4 {
+      font-size: 8pt;
+      margin: 6px 0 3px 0;
+      color: #0F172A;
+    }
+    .guide-body ol, .guide-body ul {
+      margin: 0 0 6px 16px;
+      padding: 0;
+    }
+    .guide-body li {
+      margin-bottom: 3px;
+    }
+    @media print {
+      .no-print {
+        display: none !important;
+      }
+      html, body {
+        background: #FFFFFF !important;
+      }
+      .preview-wrapper {
+        padding: 0 !important;
+      }
+      .page-scale-slot {
+        margin: 0 !important;
+        width: 100% !important;
+        height: auto !important;
+      }
+      .disc-page {
+        width: 100% !important;
+        min-height: 277mm !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        box-shadow: none !important;
+      }
+    }
+  </style>
+</head>
+<body>
+{% if include_print_toolbar %}
+<div class="print-toolbar no-print">
+  <span class="tb-title">📋 {{ disc_meta.label }} ({{ total_pages }}쪽 · {{ disc_meta.form_no }})</span>
+  <button onclick="window.print()">🖨️ 인쇄 / PDF로 저장</button>
+</div>
+{% endif %}
+<div class="preview-wrapper">
+{% block pages %}{% endblock %}
+</div>
+</body>
+</html>

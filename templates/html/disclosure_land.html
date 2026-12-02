@@ -1,0 +1,266 @@
+{% extends "_base_disclosure.html" %}
+{% block pages %}
+<!-- ==================== 제1쪽 ==================== -->
+<div class="disc-page">
+  <div class="top-meta-row">
+    <span class="top-meta-left">■ 공인중개사법 시행규칙 [별지 제20호의3서식] &lt;개정 2020. 10. 27.&gt;</span>
+    <span>({{ total_pages }}쪽 중 제1쪽)</span>
+  </div>
+  <div class="doc-title">중개대상물 확인ㆍ설명서[Ⅲ] (토지)</div>
+  <div class="doc-subtitle">
+    ( {{ chk_deal_sale }} 매매ㆍ교환 &nbsp;&nbsp;&nbsp;&nbsp; {{ chk_deal_lease }} 임대 )
+  </div>
+
+  <table class="ftbl">
+    <colgroup><col style="width:13%"><col style="width:16%"><col style="width:71%"></colgroup>
+    <tr>
+      <th rowspan="2">확인ㆍ설명<br>자료</th>
+      <td class="lbl">확인ㆍ설명<br>근거자료 등</td>
+      <td class="chk-line">
+        <span class="chk-item">{{ chk_ev_reg_cert }} 등기권리증</span>
+        <span class="chk-item">{{ chk_ev_registry }} 등기사항증명서</span>
+        <span class="chk-item">{{ chk_ev_land }} 토지대장</span>
+        <span class="chk-item">{{ chk_ev_bldg }} 건축물대장</span>
+        <span class="chk-item">{{ chk_ev_cadastral }} 지적도</span><br>
+        <span class="chk-item">{{ chk_ev_forest }} 임야도</span>
+        <span class="chk-item">{{ chk_ev_useplan }} 토지이용계획확인서</span>
+        <span class="chk-item">{{ chk_ev_other }} 그 밖의 자료({{ evidence_other or '                    ' }})</span>
+      </td>
+    </tr>
+    <tr>
+      <td class="lbl">대상물건의 상태에<br>관한 자료요구 사항</td>
+      <td class="val">{{ material_request_note }}</td>
+    </tr>
+  </table>
+
+  <table class="ftbl">
+    <colgroup><col style="width:20%"><col style="width:80%"></colgroup>
+    <tr><th colspan="2" class="caution-hdr">유 의 사 항</th></tr>
+    <tr>
+      <td class="lbl">개업공인중개사의<br>확인ㆍ설명 의무</td>
+      <td>개업공인중개사는 중개대상물에 관한 권리를 취득하려는 중개의뢰인에게 성실ㆍ정확하게 설명하고, 토지대장등본, 등기사항증명서 등 설명의 근거자료를 제시해야 합니다.</td>
+    </tr>
+    <tr>
+      <td class="lbl">실제 거래가격 신고</td>
+      <td>「부동산 거래신고 등에 관한 법률」 제3조 및 같은 법 시행령 별표 1 제1호마목에 따른 실제 거래가격은 매수인이 매수한 부동산을 양도하는 경우 「소득세법」 제97조제1항 및 제7항과 같은 법 시행령 제163조제11항제2호에 따라 취득 당시의 실제 거래가액으로 보아 양도차익이 계산될 수 있음을 유의하시기 바랍니다.</td>
+    </tr>
+  </table>
+
+  <div class="sec-heading">Ⅰ. 개업공인중개사 기본 확인사항</div>
+
+  <table class="ftbl">
+    <colgroup><col style="width:13%"><col style="width:10%"><col style="width:15%"><col style="width:20%"><col style="width:10%"><col style="width:14%"><col style="width:18%"></colgroup>
+    <tr>
+      <th rowspan="3">① 대상물건의<br>표시</th>
+      <th rowspan="3">토지</th>
+      <td class="lbl">소재지</td>
+      <td colspan="4" class="val">{{ address }}</td>
+    </tr>
+    <tr>
+      <td rowspan="2" class="lbl">면적(㎡)</td>
+      <td rowspan="2" class="val">{{ land_area }}</td>
+      <td rowspan="2" class="lbl">지목</td>
+      <td class="lbl">공부상 지목</td>
+      <td class="val">{{ land_category }}</td>
+    </tr>
+    <tr>
+      <td class="lbl">실제이용 상태</td>
+      <td class="val">{{ actual_land_status }}</td>
+    </tr>
+  </table>
+
+  <table class="ftbl">
+    <colgroup><col style="width:13%"><col style="width:12%"><col style="width:10%"><col style="width:28%"><col style="width:10%"><col style="width:27%"></colgroup>
+    <tr>
+      <th rowspan="2">② 권리관계</th>
+      <th rowspan="2">등기부<br>기재사항</th>
+      <th colspan="2">소유권에 관한 사항</th>
+      <th colspan="2">소유권 외의 권리사항</th>
+    </tr>
+    <tr>
+      <td class="lbl">토지</td>
+      <td class="val" style="min-height:30px;">{{ land_ownership }}</td>
+      <td class="lbl">토지</td>
+      <td class="val">{{ land_other_rights }}</td>
+    </tr>
+  </table>
+
+  <table class="ftbl">
+    <colgroup><col style="width:13%"><col style="width:12%"><col style="width:14%"><col style="width:31%"><col style="width:15%"><col style="width:15%"></colgroup>
+    <tr>
+      <th rowspan="6">③ 토지이용<br>계획, 공법상<br>이용 제한 및<br>거래규제에<br>관한 사항<br>(토지)</th>
+      <th rowspan="3">지역ㆍ지구</th>
+      <td class="lbl">용도지역</td>
+      <td class="val">{{ land_zoning }}</td>
+      <td class="lbl">건폐율 상한</td>
+      <td class="lbl">용적률 상한</td>
+    </tr>
+    <tr>
+      <td class="lbl">용도지구</td>
+      <td class="val">{{ land_use_district }}</td>
+      <td rowspan="2" class="val" style="text-align:right;">{{ building_coverage_limit }} %</td>
+      <td rowspan="2" class="val" style="text-align:right;">{{ floor_area_ratio_limit }} %</td>
+    </tr>
+    <tr>
+      <td class="lbl">용도구역</td>
+      <td class="val">{{ land_use_zone }}</td>
+    </tr>
+    <tr>
+      <td rowspan="2" class="lbl">도시ㆍ군계획<br>시설</td>
+      <td rowspan="2" class="val">{{ city_plan_facility }}</td>
+      <td class="lbl">허가ㆍ신고 구역 여부</td>
+      <td colspan="2">{{ chk_permit_zone }} 토지거래허가구역</td>
+    </tr>
+    <tr>
+      <td class="lbl">투기지역 여부</td>
+      <td colspan="2">{{ chk_spec_land }} 토지투기지역 {{ chk_spec_house }} 주택투기지역 {{ chk_spec_over }} 투기과열지구</td>
+    </tr>
+    <tr>
+      <td colspan="2" class="lbl">지구단위계획구역, 그 밖의<br>도시ㆍ군관리계획</td>
+      <td class="val">{{ district_unit_plan }}</td>
+      <td class="lbl">그 밖의 이용제한 및<br>거래규제사항</td>
+      <td class="val">{{ other_use_restrictions }}</td>
+    </tr>
+  </table>
+
+  <table class="ftbl">
+    <colgroup><col style="width:13%"><col style="width:14%"><col style="width:12%"><col style="width:61%"></colgroup>
+    <tr>
+      <th rowspan="3">④ 입지조건</th>
+      <td class="lbl">도로와의 관계</td>
+      <td colspan="2">
+        ( {{ road_width_1 or '    ' }} m × {{ road_width_2 or '    ' }} m ) 도로에 접함 &nbsp;
+        {{ chk_road_paved }} 포장 &nbsp; {{ chk_road_unpaved }} 비포장 &nbsp;&nbsp;|&nbsp;&nbsp;
+        접근성: {{ chk_access_easy }} 용이함 &nbsp; {{ chk_access_hard }} 불편함
+      </td>
+    </tr>
+    <tr>
+      <td rowspan="2" class="lbl">대중교통</td>
+      <td class="lbl">버스</td>
+      <td>( {{ bus_stop or '            ' }} ) 정류장, 소요시간: ( {{ chk_bus_walk }} 도보, {{ chk_bus_car }} 차량 ) 약 {{ bus_min or '    ' }} 분</td>
+    </tr>
+    <tr>
+      <td class="lbl">지하철</td>
+      <td>( {{ subway_station or '            ' }} ) 역, 소요시간: ( {{ chk_sub_walk }} 도보, {{ chk_sub_car }} 차량 ) 약 {{ subway_min or '    ' }} 분</td>
+    </tr>
+  </table>
+
+  <table class="ftbl">
+    <colgroup><col style="width:20%"><col style="width:80%"></colgroup>
+    <tr>
+      <th>⑤ 비선호시설(1km이내)</th>
+      <td>{{ chk_undes_no }} 없음 &nbsp;&nbsp;&nbsp; {{ chk_undes_yes }} 있음 (종류 및 위치: {{ undesirable_detail }})</td>
+    </tr>
+  </table>
+
+  <table class="ftbl">
+    <colgroup><col style="width:18%"><col style="width:18%"><col style="width:24%"><col style="width:18%"><col style="width:22%"></colgroup>
+    <tr>
+      <th rowspan="2">⑥ 거래예정금액 등</th>
+      <td class="lbl">거래예정금액</td>
+      <td colspan="3" class="val-accent">{{ expected_amount_str }}</td>
+    </tr>
+    <tr>
+      <td class="lbl">개별공시지가(㎡당)</td>
+      <td class="val">{{ official_land_price }}</td>
+      <td class="lbl">건물(주택)공시가격</td>
+      <td class="val">{{ official_building_price }}</td>
+    </tr>
+  </table>
+
+  <table class="ftbl">
+    <colgroup><col style="width:18%"><col style="width:12%"><col style="width:15%"><col style="width:14%"><col style="width:14%"><col style="width:13%"><col style="width:14%"></colgroup>
+    <tr>
+      <th rowspan="2">⑦ 취득 시 부담할<br>조세의 종류 및 세율</th>
+      <td class="lbl">취득세</td>
+      <td class="val" style="text-align:right;">{{ acq_tax_rate }} %</td>
+      <td class="lbl">농어촌특별세</td>
+      <td class="val" style="text-align:right;">{{ rural_tax_rate }} %</td>
+      <td class="lbl">지방교육세</td>
+      <td class="val" style="text-align:right;">{{ edu_tax_rate }} %</td>
+    </tr>
+    <tr>
+      <td colspan="6" style="font-size:7.2pt;color:#334155;">※ 재산세는 6월 1일 기준 대상물건 소유자가 납세의무를 부담합니다.</td>
+    </tr>
+  </table>
+
+  <div class="paper-footer">210mm×297mm[백상지(80g/㎡) 또는 중질지(80g/㎡)]</div>
+</div>
+
+<!-- ==================== 제2쪽 ==================== -->
+<div class="disc-page">
+  <div class="top-meta-row">
+    <span></span>
+    <span>({{ total_pages }}쪽 중 제2쪽)</span>
+  </div>
+  <div class="sec-heading">Ⅱ. 개업공인중개사 세부 확인사항</div>
+
+  <table class="ftbl">
+    <colgroup><col style="width:22%"><col style="width:78%"></colgroup>
+    <tr>
+      <th>⑧ 실제 권리관계<br>또는 공시되지 않은<br>물건의 권리 사항</th>
+      <td class="val" style="height:95px;vertical-align:top;padding:6px 8px;">{{ unrecorded_rights_note }}</td>
+    </tr>
+  </table>
+
+  <div class="sec-heading">Ⅲ. 중개보수 등에 관한 사항</div>
+
+  <table class="ftbl">
+    <colgroup><col style="width:16%"><col style="width:13%"><col style="width:27%"><col style="width:44%"></colgroup>
+    <tr>
+      <th rowspan="4">⑨ 중개보수<br>및 실비의<br>금액과<br>산출내역</th>
+      <td class="lbl">중개보수</td>
+      <td class="val-accent" style="text-align:right;">{{ fee_amount_str }}</td>
+      <td rowspan="4" style="vertical-align:top;padding:5px 7px;">
+        <strong>&lt;산출내역&gt;</strong><br>
+        중개보수: {{ fee_formula }}<br>
+        실&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;비: {{ actual_expenses_note }}<br><br>
+        <span style="font-size:7pt;color:#475569;">※ 중개보수는 거래금액의 1천분의 9 이내에서 중개의뢰인과 개업공인중개사가 서로 협의하여 결정하며, 부가가치세는 별도로 부과될 수 있습니다.</span>
+      </td>
+    </tr>
+    <tr>
+      <td class="lbl">실비</td>
+      <td class="val" style="text-align:right;">{{ actual_expenses_str }}</td>
+    </tr>
+    <tr>
+      <td class="lbl">계</td>
+      <td class="val-accent" style="text-align:right;">{{ fee_total_str }}</td>
+    </tr>
+    <tr>
+      <td class="lbl">지급시기</td>
+      <td class="val">{{ fee_payment_timing }}</td>
+    </tr>
+  </table>
+
+  {% include "_disclosure_signature.html" %}
+  <div class="paper-footer">210mm×297mm[백상지(80g/㎡) 또는 중질지(80g/㎡)]</div>
+</div>
+
+{% if include_guide %}
+<!-- ==================== 제3쪽 (작성방법) ==================== -->
+<div class="disc-page">
+  <div class="top-meta-row">
+    <span></span>
+    <span>({{ total_pages }}쪽 중 제3쪽)</span>
+  </div>
+  <div class="guide-title">작성방법(토지)</div>
+  <div class="guide-body">
+    <h4>&lt;작성일반&gt;</h4>
+    <ol>
+      <li>“[ ]” 있는 항목은 해당하는 “[ ]” 안에 √로 표시합니다.</li>
+      <li>세부항목 작성 시 해당 내용을 작성란에 모두 작성할 수 없는 경우에는 별지로 작성하여 첨부하고, 해당란에는 “별지 참고”라고 적습니다.</li>
+    </ol>
+    <h4>&lt;세부항목 요약 (별지 제20호의3서식 개정 2020. 10. 27.)&gt;</h4>
+    <ol>
+      <li><strong>① 대상물건의 표시:</strong> 토지대장 등을 확인하여 소재지·면적·공부상 지목·실제이용 상태를 적습니다.</li>
+      <li><strong>② 권리관계:</strong> 등기사항증명서를 확인하여 소유권 및 근저당·지상권 등 소유권 외의 권리사항을 적습니다.</li>
+      <li><strong>③ 토지이용계획:</strong> 건폐율·용적률 상한은 시·군 조례 기준, 용도지역·지구·구역·토지거래허가구역·이용제한 사항은 토지이용계획확인서 등을 확인합니다.</li>
+      <li><strong>⑥~⑦ 거래예정금액·취득세:</strong> 중개 완성 전 거래예정금액·개별공시지가와 「지방세법」상 취득세율을 적습니다(임대차 시 공시지가·취득세 생략).</li>
+      <li><strong>⑧ 실제 권리관계:</strong> 매도(임대)의뢰인이 고지한 임대차, 지상 점유권, 구축물, 적치물, 진입로, 경작물, 분묘, 경·공매 등 특이사항을 적습니다.</li>
+      <li><strong>⑨ 중개보수:</strong> 거래예정금액의 1천분의 9(0.9%) 이내에서 협의한 금액과 산출내역을 기재합니다.</li>
+    </ol>
+  </div>
+  <div class="paper-footer">210mm×297mm[백상지(80g/㎡) 또는 중질지(80g/㎡)]</div>
+</div>
+{% endif %}
+{% endblock %}
