@@ -735,9 +735,16 @@ def _prepare_html_for_pdf_engine(html_str: str) -> str:
         width: 100% !important;
       }
       .page-scale-slot {
+        display: block !important;
         width: 100% !important;
         height: auto !important;
         margin: 0 !important;
+        page-break-after: always !important;
+        break-after: page !important;
+      }
+      .page-scale-slot:last-child {
+        page-break-after: auto !important;
+        break-after: auto !important;
       }
       .a4-page {
         width: 100% !important;
@@ -747,6 +754,11 @@ def _prepare_html_for_pdf_engine(html_str: str) -> str:
         box-shadow: none !important;
         transform: none !important;
         overflow: visible !important;
+      }
+      .disc-page {
+        display: block !important;
+        min-height: 0 !important;
+        height: auto !important;
       }
       .outer-frame {
         width: 100% !important;
