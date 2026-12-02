@@ -62,15 +62,9 @@
       padding: 9mm 10mm 8mm 10mm;
       background: #FFFFFF;
       box-shadow: 0 4px 18px rgba(15, 23, 42, 0.12);
-      page-break-after: always;
-      break-after: page;
       position: relative;
       display: flex;
       flex-direction: column;
-    }
-    .disc-page:last-child {
-      page-break-after: auto;
-      break-after: auto;
     }
     .top-meta-row {
       display: flex;
@@ -175,24 +169,45 @@
       border-radius: 2px;
     }
     .legal-confirm-text {
-      font-size: 8pt;
-      line-height: 1.5;
+      font-size: 8.6pt;
+      line-height: 1.6;
       color: #0F172A;
-      margin: 8px 0 6px 0;
+      margin: 14px 0 10px 0;
       text-align: justify;
     }
     .sign-date-row {
       text-align: right;
-      font-size: 9pt;
+      font-size: 10pt;
       font-weight: 700;
-      letter-spacing: 0.08em;
-      margin: 6px 12px 6px 0;
+      letter-spacing: 0.1em;
+      margin: 10px 14px 10px 0;
+    }
+    table.ftbl.fee-table th,
+    table.ftbl.fee-table td {
+      padding: 7px 7px;
+      font-size: 8.4pt;
+      line-height: 1.45;
+    }
+    table.ftbl.sig-table th,
+    table.ftbl.sig-table td {
+      padding: 9px 7px;
+      font-size: 8.5pt;
+      line-height: 1.38;
+      height: 39px;
+    }
+    table.ftbl.sig-table td.val {
+      font-size: 8.8pt;
+    }
+    table.ftbl.lease-sig-table td {
+      padding: 5.5px 7px;
+      height: 25px;
     }
     .seal-cell {
       text-align: right;
       color: #475569;
-      font-size: 7.2pt;
-      padding-right: 6px !important;
+      font-size: 7.8pt;
+      padding-right: 8px !important;
+      white-space: nowrap;
     }
     .paper-footer {
       margin-top: auto;
@@ -236,19 +251,34 @@
         background: #FFFFFF !important;
       }
       .preview-wrapper {
+        display: block !important;
         padding: 0 !important;
       }
       .page-scale-slot {
+        display: block !important;
         margin: 0 !important;
         width: 100% !important;
         height: auto !important;
+        page-break-after: always !important;
+        break-after: page !important;
+      }
+      .page-scale-slot:last-child {
+        page-break-after: auto !important;
+        break-after: auto !important;
       }
       .disc-page {
+        display: block !important;
         width: 100% !important;
-        min-height: 277mm !important;
+        min-height: 0 !important;
+        height: auto !important;
         margin: 0 !important;
         padding: 0 !important;
         box-shadow: none !important;
+        page-break-inside: avoid;
+        break-inside: avoid;
+      }
+      .paper-footer {
+        margin-top: 8px !important;
       }
     }
   </style>
