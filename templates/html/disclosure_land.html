@@ -1,7 +1,7 @@
 {% extends "_base_disclosure.html" %}
 {% block pages %}
 <!-- ==================== 제1쪽 ==================== -->
-<div class="disc-page">
+<div class="disc-page p-land-1">
   <div class="top-meta-row">
     <span class="top-meta-left">■ 공인중개사법 시행규칙 [별지 제20호의3서식] &lt;개정 2020. 10. 27.&gt;</span>
     <span>({{ total_pages }}쪽 중 제1쪽)</span>
@@ -79,9 +79,9 @@
     </tr>
     <tr>
       <td class="lbl">토지</td>
-      <td class="val" style="min-height:30px;">{{ land_ownership }}</td>
+      <td class="val land-right-cell">{{ land_ownership }}</td>
       <td class="lbl">토지</td>
-      <td class="val">{{ land_other_rights }}</td>
+      <td class="val land-right-cell">{{ land_other_rights }}</td>
     </tr>
   </table>
 
@@ -188,7 +188,7 @@
 </div>
 
 <!-- ==================== 제2쪽 ==================== -->
-<div class="disc-page">
+<div class="disc-page p-land-2">
   <div class="top-meta-row">
     <span></span>
     <span>({{ total_pages }}쪽 중 제2쪽)</span>
@@ -199,7 +199,7 @@
     <colgroup><col style="width:22%"><col style="width:78%"></colgroup>
     <tr>
       <th>⑧ 실제 권리관계<br>또는 공시되지 않은<br>물건의 권리 사항</th>
-      <td class="val" style="height:95px;vertical-align:top;padding:6px 8px;">{{ unrecorded_rights_note }}</td>
+      <td class="val unrecorded-cell" style="height:145px;vertical-align:top;padding:7px 8px;">{{ unrecorded_rights_note }}</td>
     </tr>
   </table>
 

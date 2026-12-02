@@ -21,8 +21,8 @@
       background: #EEF2F7;
       color: #0F172A;
       font-family: "Pretendard", "Malgun Gothic", "맑은 고딕", "NanumGothic", "Noto Sans KR", sans-serif;
-      font-size: 8.2pt;
-      line-height: 1.32;
+      font-size: 8.6pt;
+      line-height: 1.38;
     }
     .print-toolbar {
       display: flex;
@@ -59,7 +59,7 @@
       width: 210mm;
       min-height: 297mm;
       margin: 0 auto;
-      padding: 9mm 10mm 8mm 10mm;
+      padding: 8mm 9mm 7mm 9mm;
       background: #FFFFFF;
       box-shadow: 0 4px 18px rgba(15, 23, 42, 0.12);
       position: relative;
@@ -70,9 +70,9 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
-      font-size: 7.4pt;
+      font-size: 7.8pt;
       color: #334155;
-      margin-bottom: 3px;
+      margin-bottom: 4px;
     }
     .top-meta-left {
       font-weight: 600;
@@ -80,45 +80,45 @@
     }
     .doc-title {
       text-align: center;
-      font-size: 14.5pt;
+      font-size: 15.5pt;
       font-weight: 800;
-      letter-spacing: 0.04em;
+      letter-spacing: 0.05em;
       color: #0F172A;
-      margin: 2px 0 3px 0;
+      margin: 3px 0 4px 0;
       white-space: nowrap;
     }
     .doc-subtitle {
       text-align: center;
-      font-size: 9pt;
+      font-size: 9.4pt;
       font-weight: 700;
       color: #1E293B;
-      margin-bottom: 5px;
-      line-height: 1.45;
+      margin-bottom: 7px;
+      line-height: 1.5;
     }
     .sec-heading {
-      font-size: 9.2pt;
+      font-size: 9.8pt;
       font-weight: 800;
       color: {% if color_mode == 'bw' %}#000000{% else %}#0F172A{% endif %};
-      margin: 7px 0 3px 0;
-      padding-bottom: 2px;
-      border-bottom: 1.5px solid {% if color_mode == 'bw' %}#000000{% else %}#1E3A5F{% endif %};
+      margin: 9px 0 4px 0;
+      padding-bottom: 2.5px;
+      border-bottom: 1.6px solid {% if color_mode == 'bw' %}#000000{% else %}#1E3A5F{% endif %};
     }
     table.ftbl {
       width: 100%;
       border-collapse: collapse;
       table-layout: fixed;
-      margin-bottom: 4px;
-      border-top: 1.4px solid {% if color_mode == 'bw' %}#000000{% else %}#1E3A5F{% endif %};
-      border-bottom: 1.4px solid {% if color_mode == 'bw' %}#000000{% else %}#1E3A5F{% endif %};
+      margin-bottom: 6px;
+      border-top: 1.5px solid {% if color_mode == 'bw' %}#000000{% else %}#1E3A5F{% endif %};
+      border-bottom: 1.5px solid {% if color_mode == 'bw' %}#000000{% else %}#1E3A5F{% endif %};
     }
     table.ftbl th, table.ftbl td {
-      border: 0.7px solid {% if color_mode == 'bw' %}#333333{% else %}#64748B{% endif %};
-      padding: 2.6px 4.5px;
+      border: 0.75px solid {% if color_mode == 'bw' %}#333333{% else %}#64748B{% endif %};
+      padding: 4.5px 5.5px;
       vertical-align: middle;
       word-break: keep-all;
       overflow-wrap: break-word;
-      font-size: 7.7pt;
-      line-height: 1.28;
+      font-size: 8.2pt;
+      line-height: 1.36;
     }
     table.ftbl th {
       background: {% if color_mode == 'bw' %}#F3F4F6{% else %}#F1F5F9{% endif %};
@@ -146,75 +146,128 @@
     }
     table.ftbl th.caution-hdr {
       background: {% if color_mode == 'bw' %}#E5E7EB{% else %}#E2E8F0{% endif %};
-      font-size: 8pt;
-      letter-spacing: 0.25em;
-      padding: 2.5px;
+      font-size: 8.5pt;
+      letter-spacing: 0.35em;
+      padding: 3.5px;
     }
     .chk-line {
-      line-height: 1.45;
+      line-height: 1.52;
     }
     .chk-item {
       display: inline-block;
-      margin-right: 7px;
+      margin-right: 8px;
       white-space: nowrap;
     }
     .note-box {
-      font-size: 7.2pt;
+      font-size: 7.7pt;
       color: #334155;
-      line-height: 1.38;
-      margin: 4px 0 6px 0;
-      padding: 4px 6px;
+      line-height: 1.48;
+      margin: 6px 0 8px 0;
+      padding: 6px 8px;
       background: {% if color_mode == 'bw' %}#F9FAFB{% else %}#F8FAFC{% endif %};
-      border: 0.6px solid #CBD5E1;
+      border: 0.7px solid #CBD5E1;
       border-radius: 2px;
     }
     .legal-confirm-text {
-      font-size: 8.6pt;
-      line-height: 1.6;
+      font-size: 9pt;
+      line-height: 1.7;
       color: #0F172A;
-      margin: 14px 0 10px 0;
+      margin: 18px 0 12px 0;
       text-align: justify;
     }
     .sign-date-row {
       text-align: right;
-      font-size: 10pt;
+      font-size: 10.5pt;
       font-weight: 700;
-      letter-spacing: 0.1em;
-      margin: 10px 14px 10px 0;
+      letter-spacing: 0.12em;
+      margin: 12px 16px 12px 0;
+    }
+    /* 페이지별 정밀 비율 보정: 원본 법정서식처럼 공백 없이 A4 한 장을 꽉 채움 */
+    .p-res-1 table.ftbl th, .p-res-1 table.ftbl td {
+      padding: 5.5px 5.5px;
+      font-size: 8.2pt;
+      line-height: 1.36;
+    }
+    .p-res-1 table.ftbl { margin-bottom: 6px; }
+    .p-res-2 table.ftbl th, .p-res-2 table.ftbl td {
+      padding: 5.8px 5.5px;
+      font-size: 8.15pt;
+      line-height: 1.38;
+    }
+    .p-res-2 table.ftbl { margin-bottom: 6.5px; }
+    .p-res-2 .note-box { padding: 8px 10px; line-height: 1.56; margin: 7px 0 9px 0; }
+    .p-res-3 table.ftbl th, .p-res-3 table.ftbl td {
+      padding: 6.8px 6px;
+      font-size: 8.35pt;
+      line-height: 1.44;
+    }
+    .p-res-3 table.ftbl { margin-bottom: 9px; }
+    .p-res-3 .unrecorded-cell { height: 155px !important; }
+    .p-nonres-1 table.ftbl th, .p-nonres-1 table.ftbl td {
+      padding: 5.8px 5.5px;
+      font-size: 8.25pt;
+      line-height: 1.38;
+    }
+    .p-nonres-1 table.ftbl { margin-bottom: 6.5px; }
+    .p-nonres-2 table.ftbl th, .p-nonres-2 table.ftbl td {
+      padding: 6.0px 5.5px;
+      font-size: 8.2pt;
+      line-height: 1.38;
+    }
+    .p-nonres-2 table.ftbl { margin-bottom: 7px; }
+    .p-nonres-2 .unrecorded-cell { height: 125px !important; }
+    .p-land-1 table.ftbl th, .p-land-1 table.ftbl td {
+      padding: 6.4px 6px;
+      font-size: 8.4pt;
+      line-height: 1.42;
+    }
+    .p-land-1 table.ftbl { margin-bottom: 8px; }
+    .p-land-1 .land-right-cell { height: 52px !important; }
+    .p-land-2 .unrecorded-cell { height: 175px !important; }
+    .p-land-2 .legal-confirm-text { margin: 14px 0 10px 0; }
+    .p-land-2 .sign-date-row { margin: 10px 14px 10px 0; }
+    .p-land-2 table.ftbl.fee-table th, .p-land-2 table.ftbl.fee-table td {
+      padding: 7.5px 7px;
+      height: 36px;
+    }
+    .p-land-2 table.ftbl.sig-table th, .p-land-2 table.ftbl.sig-table td {
+      padding: 8.5px 7px;
+      height: 44px;
     }
     table.ftbl.fee-table th,
     table.ftbl.fee-table td {
-      padding: 7px 7px;
-      font-size: 8.4pt;
-      line-height: 1.45;
+      padding: 10px 8px;
+      font-size: 8.9pt;
+      line-height: 1.52;
+      height: 45px;
     }
     table.ftbl.sig-table th,
     table.ftbl.sig-table td {
-      padding: 9px 7px;
-      font-size: 8.5pt;
-      line-height: 1.38;
-      height: 39px;
+      padding: 11px 8px;
+      font-size: 8.9pt;
+      line-height: 1.44;
+      height: 55px;
     }
     table.ftbl.sig-table td.val {
-      font-size: 8.8pt;
+      font-size: 9.2pt;
     }
     table.ftbl.lease-sig-table td {
-      padding: 5.5px 7px;
-      height: 25px;
+      padding: 6.5px 7px;
+      height: 31px;
     }
     .seal-cell {
       text-align: right;
       color: #475569;
-      font-size: 7.8pt;
+      font-size: 8.1pt;
       padding-right: 8px !important;
       white-space: nowrap;
     }
     .paper-footer {
       margin-top: auto;
       text-align: right;
-      font-size: 6.9pt;
+      font-size: 7.3pt;
       color: #64748B;
-      padding-top: 4px;
+      padding-top: 5px;
     }
     .guide-title {
       text-align: center;
