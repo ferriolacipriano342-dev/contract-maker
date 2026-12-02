@@ -823,9 +823,103 @@ def _generate_pdf_via_headless_browser(pdf_html: str) -> tuple[bytes | None, str
         return None, f"헤드리스 PDF 오류({type(exc).__name__})"
 
 
-def generate_pdf(context: dict[str, Any]) -> tuple[bytes | None, str]:
-    """계약서 A4 서식을 실제 PDF(.pdf) 바이트로 변환한다 (1순위 WeasyPrint, 2순위 Edge/Chrome 헤드리스)."""
-    html_str = render_html(context, include_print_toolbar=False)
+def render_disclosure_html(disc_context: dict[str, Any], include_print_toolbar: bool = False) -> str:
+    """중개대상물 확인·설명서 법정서식([Ⅰ] 주거용 / [Ⅱ] 비주거용 / [Ⅲ] 토지) A4 HTML을 렌더링한다."""
+    disc_meta = disc_context.get("disc_meta") or {}
+    tpl_name = str(disc_meta.get("template") or "disclosure_residential.html")
+    template = _jinja_env.get_template(tpl_name)
+    ctx = dict(disc_context)
+    ctx["include_print_toolbar"] = include_print_toolbar
+    html_out = template.render(**ctx)
+    # 미리보기 zoom/scale 슬롯과 100% 호환되도록 각 .disc-page를 .page-scale-slot + .a4-page로 보강
+    html_out = html_out.replace(
+        '<div class="disc-page">',
+        '<div class="page-scale-slot"><div class="a4-page disc-page">',
+    )
+    # 각 disc-page 닫힘 보정: paper-footer 직후 </div>에 닫힘 </div> 추가
+    html_out = re.sub(
+        r'(<div class="paper-footer">[^<]*</div>\s*</div>)',
+        r'\1</div>',
+        html_out,
+    )
+    return html_out
+
+
+def _extract_head_styles(html_str: str) -> str:
+    return "\n".join(re.findall(r"<style[^>]*>(.*?)</style>", html_str, flags=re.IGNORECASE | re.DOTALL))
+
+
+def _extract_preview_inner(html_str: str) -> str:
+    m = re.search(r'<div class="preview-wrapper">(.*)</div>\s*</body>', html_str, flags=re.IGNORECASE | re.DOTALL)
+    if m:
+        return m.group(1)
+    b = re.search(r"<body[^>]*>(.*?)</body>", html_str, flags=re.IGNORECASE | re.DOTALL)
+    return b.group(1) if b else html_str
+
+
+def render_bundle_html(
+    contract_context: dict[str, Any],
+    disc_context: dict[str, Any],
+    include_print_toolbar: bool = False,
+) -> str:
+    """계약서 A4 서식과 중개대상물 확인·설명서 A4 서식을 한 파일(합본)로 결합해 렌더링한다."""
+    contract_html = render_html(contract_context, include_print_toolbar=False)
+    disc_html = render_disclosure_html(disc_context, include_print_toolbar=False)
+
+    c_style = _extract_head_styles(contract_html)
+    d_style = _extract_head_styles(disc_html)
+    c_inner = _extract_preview_inner(contract_html)
+    d_inner = _extract_preview_inner(disc_html)
+
+    title = f"{contract_context.get('form_title', '계약서')} + {(disc_context.get('disc_meta') or {}).get('label', '확인·설명서')}"
+    toolbar_html = (
+        f'<div class="print-toolbar no-print">'
+        f'<span class="tb-title">📦 합본: {title}</span>'
+        f'<button onclick="window.print()">🖨️ 인쇄 / PDF로 저장</button>'
+        f'</div>'
+        if include_print_toolbar
+        else ""
+    )
+    return f"""<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{title}</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
+  <style>
+{c_style}
+  </style>
+  <style>
+{d_style}
+    .bundle-contract-wrap {{
+      page-break-after: always;
+      break-after: page;
+    }}
+    @media print {{
+      .bundle-contract-wrap {{
+        page-break-after: always !important;
+        break-after: page !important;
+      }}
+    }}
+  </style>
+</head>
+<body>
+{toolbar_html}
+<div class="preview-wrapper">
+  <div class="bundle-contract-wrap">
+{c_inner}
+  </div>
+  <div class="bundle-disclosure-wrap">
+{d_inner}
+  </div>
+</div>
+</body>
+</html>"""
+
+
+def generate_pdf_from_html(html_str: str) -> tuple[bytes | None, str]:
+    """임의의 A4 서식 HTML을 실제 PDF(.pdf) 바이트로 변환한다 (1순위 WeasyPrint, 2순위 Chrome/Edge 헤드리스)."""
     pdf_html = _prepare_html_for_pdf_engine(html_str)
 
     weasy_err = ""
@@ -847,6 +941,24 @@ def generate_pdf(context: dict[str, Any]) -> tuple[bytes | None, str]:
         f"PDF 엔진 미구성(WeasyPrint={weasy_err or '미설치'} / {browser_msg}): "
         "PDF 인쇄용 HTML을 내려받아 브라우저 인쇄(Ctrl+P → PDF로 저장)를 이용해 주세요.",
     )
+
+
+def generate_pdf(context: dict[str, Any]) -> tuple[bytes | None, str]:
+    """계약서 A4 서식을 실제 PDF(.pdf) 바이트로 변환한다 (1순위 WeasyPrint, 2순위 Edge/Chrome 헤드리스)."""
+    html_str = render_html(context, include_print_toolbar=False)
+    return generate_pdf_from_html(html_str)
+
+
+def generate_disclosure_pdf(disc_context: dict[str, Any]) -> tuple[bytes | None, str]:
+    """중개대상물 확인·설명서 A4 서식을 실제 PDF(.pdf) 바이트로 변환한다."""
+    html_str = render_disclosure_html(disc_context)
+    return generate_pdf_from_html(html_str)
+
+
+def generate_bundle_pdf(contract_context: dict[str, Any], disc_context: dict[str, Any]) -> tuple[bytes | None, str]:
+    """계약서 + 중개대상물 확인·설명서 합본 A4 PDF(.pdf) 바이트를 생성한다."""
+    html_str = render_bundle_html(contract_context, disc_context)
+    return generate_pdf_from_html(html_str)
 
 
 def generate_docx(context: dict[str, Any]) -> bytes:

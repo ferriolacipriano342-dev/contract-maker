@@ -28,7 +28,8 @@ MAX_IMAGE_DIMENSION = 1024
 JPEG_QUALITY = 80
 DEFAULT_API_TIMEOUT_SECONDS = 60
 RETRY_DELAY_SECONDS = 1.5
-MAX_OCR_OUTPUT_TOKENS = 1024
+MAX_OCR_OUTPUT_TOKENS = 4096
+MAX_CLAUSE_OUTPUT_TOKENS = 4096
 MAX_FALLBACK_MODELS = 8
 GEMINI_OCR_MODEL = "gemini-3.5-flash"
 PREFERRED_OCR_MODELS = [
@@ -112,11 +113,7 @@ def discover_available_flash_models(
         from google.genai import types
 
         def _list_models() -> list[Any]:
-            http_opts = types.HttpOptions(
-                timeout=int(timeout_seconds * 1000),
-                retry_options=types.HttpRetryOptions(attempts=1),
-            )
-            client = genai.Client(api_key=api_key, http_options=http_opts)
+            client = genai.Client(api_key=api_key)
             return list(client.models.list())
 
         executor = ThreadPoolExecutor(max_workers=1)
@@ -204,6 +201,21 @@ class ExtractedDocumentFields(BaseModel):
     owner_name: str = Field(default="", description="등기부등본 갑구 소유자 성명")
     owner_rrn: str = Field(default="", description="등기부등본 갑구 소유자 주민등록번호/생년월일")
     owner_address: str = Field(default="", description="등기부등본 갑구 소유자 주소")
+    # 중개대상물 확인·설명서 자동 연동용 공적장부 확장 항목
+    completion_year: str = Field(default="", description="건축물대장 사용승인일/준공년도 (예: 2018년)")
+    seismic_design: str = Field(default="", description="건축물대장 내진설계 적용여부 (예: 적용, 미적용, 확인불가)")
+    seismic_capacity: str = Field(default="", description="건축물대장 내진능력 (예: VII-0.22g 등)")
+    violation_status: str = Field(default="", description="건축물대장 위반건축물 여부 ('위반' 또는 '적법')")
+    violation_detail: str = Field(default="", description="위반건축물인 경우 위반 내용")
+    land_use_district: str = Field(default="", description="토지이용계획확인원 용도지구")
+    land_use_zone: str = Field(default="", description="토지이용계획확인원 용도구역")
+    building_coverage_limit: str = Field(default="", description="건폐율 상한 숫자만 (예: 60)")
+    floor_area_ratio_limit: str = Field(default="", description="용적률 상한 숫자만 (예: 200)")
+    other_use_restrictions: str = Field(default="", description="토지이용계획확인원 기타 이용제한 및 거래규제사항 요약")
+    trust_status: str = Field(default="", description="등기부 신탁등기 여부 ('확인' 또는 '해당 없음')")
+    joint_mortgage_status: str = Field(default="", description="등기부 공동담보 여부 ('확인' 또는 '해당 없음')")
+    official_land_price: str = Field(default="", description="개별공시지가 ㎡당 숫자만 (예: 1250000)")
+    official_building_price: str = Field(default="", description="건물 또는 공동주택 공시가격 숫자만")
 
 
 def _read_key_from_secrets_file() -> str:
@@ -365,9 +377,36 @@ _OCR_PROMPT = """당신은 대한민국 공인중개사 사무소의 계약서 �
    - 표제부/토지대장의 지목(`전`, `답`, `대`, `임야` 등)은 `land_category`, 토지면적(㎡ 숫자만)은 `land_area`, 용도지역·지구는 `land_zoning`, 대지권비율은 `land_share_ratio`, 건물 구조·용도·면적은 `building_structure`·`building_use`·`building_area`, 동·호수는 `lease_part`, 전용면적은 `lease_area`에 넣으세요.
    - 등기부등본 을구의 말소되지 않은 유효 근저당권 채권최고액 합계는 `max_bond_amount`에 넣으세요.
 3. 등기부등본 갑구의 현재 최종 소유자 정보(성명, 주민등록번호/생년월일, 주소)는 `owner_name`, `owner_rrn`, `owner_address`에 넣으세요.
-4. 서류에 없는 항목은 추측하지 말고 빈 문자열("")로 두세요.
-5. 면적은 단위(㎡) 없이 숫자만, 채권최고액은 쉼표/원 없이 순수 숫자 문자열만 반환하세요.
+   - 등기부에 신탁등기가 있으면 `trust_status`에 "확인", 공동담보목록이 있으면 `joint_mortgage_status`에 "확인"으로 기재하세요.
+4. 건축물대장·토지이용계획확인원·토지대장에 기재된 중개대상물 확인·설명서 항목도 함께 추출하세요:
+   - 사용승인일/준공년도는 `completion_year`, 내진설계 적용여부는 `seismic_design`, 내진능력은 `seismic_capacity`, 위반건축물 표기가 있으면 `violation_status`="위반" 및 `violation_detail`, 표기가 없으면 건축물대장 확인 시 `violation_status`="적법".
+   - 용도지구(`land_use_district`), 용도구역(`land_use_zone`), 건폐율 상한 숫자(`building_coverage_limit`), 용적률 상한 숫자(`floor_area_ratio_limit`), 기타 거래규제사항(`other_use_restrictions`), 개별공시지가(`official_land_price`), 건물/주택 공시가격(`official_building_price`).
+5. 서류에 없는 항목은 추측하지 말고 빈 문자열("")로 두세요.
+6. 면적은 단위(㎡) 없이 숫자만, 채권최고액·공시지가·공시가격은 쉼표/원 없이 순수 숫자 문자열만 반환하세요.
 """
+
+
+def _build_http_options(types_mod: Any, timeout_ms: int) -> Any:
+    """구버전/최신 google-genai SDK 모두에서 안전하게 HttpOptions를 생성한다."""
+    if hasattr(types_mod, "HttpRetryOptions"):
+        try:
+            return types_mod.HttpOptions(
+                timeout=timeout_ms,
+                retry_options=types_mod.HttpRetryOptions(attempts=1),
+            )
+        except Exception:
+            pass
+    return types_mod.HttpOptions(timeout=timeout_ms)
+
+
+def _should_disable_thinking(model_name: str, types_mod: Any) -> bool:
+    """thinking 모델(3.5/3.6/3.7/3.8 flash 등)에서 추론 토큰으로 JSON 출력이 잘리지 않도록 budget=0 적용 여부를 결정한다."""
+    if not hasattr(types_mod, "ThinkingConfig"):
+        return False
+    lo = model_name.lower()
+    if "lite" in lo:
+        return False
+    return "flash" in lo or "pro" in lo
 
 
 def _parse_json_strict(raw_text: str) -> dict[str, Any]:
@@ -379,10 +418,52 @@ def _parse_json_strict(raw_text: str) -> dict[str, Any]:
         brace_match = re.search(r"\{.*\}", text, flags=re.DOTALL)
         if brace_match:
             text = brace_match.group(0)
-    parsed = json.loads(text)
+    parsed = json.loads(text, strict=False)
     if not isinstance(parsed, dict):
         raise ValueError("AI 응답이 JSON 객체(dict) 형태가 아닙니다.")
     return parsed
+
+
+def _extract_clauses_resilient(response: Any) -> list[str]:
+    """Pydantic parsed 객체 -> 엄격 JSON 파싱 -> 잘린 JSON 복구 순으로 특약 리스트를 안전하게 추출한다."""
+    parsed_obj = getattr(response, "parsed", None)
+    if parsed_obj is not None:
+        raw_clauses = getattr(parsed_obj, "clauses", None)
+        if isinstance(raw_clauses, list) and any(str(x).strip() for x in raw_clauses):
+            return [str(x).strip() for x in raw_clauses if str(x).strip()]
+
+    raw_text = (getattr(response, "text", None) or "").strip()
+    if not raw_text:
+        return []
+
+    try:
+        parsed_dict = _parse_json_strict(raw_text)
+        raw_list = parsed_dict.get("clauses", [])
+        if isinstance(raw_list, list) and any(str(x).strip() for x in raw_list):
+            return [str(x).strip() for x in raw_list if str(x).strip()]
+    except Exception:
+        pass
+
+    # JSON이 중간에 끊기거나 이스케이프 오류가 난 경우에도 완전한 문자열 항목을 복구
+    arr_match = re.search(r'"clauses"\s*:\s*\[(.*)', raw_text, flags=re.DOTALL)
+    if arr_match:
+        recovered = [
+            s.replace('\\"', '"').replace("\\n", " ").strip()
+            for s in re.findall(r'"((?:[^"\\]|\\.)+)"', arr_match.group(1))
+            if len(s.strip()) >= 12
+        ]
+        if recovered:
+            return recovered
+
+    # 최후 보루: JSON 구조 없이 일반 한국어 문장으로 내려온 경우 줄 단위로 복구
+    if not raw_text.startswith("{"):
+        lines = [ln.strip() for ln in raw_text.splitlines() if len(ln.strip()) >= 12]
+        if lines:
+            return lines[:2]
+
+    # 완전 실패 시 원래 JSONDecodeError 원인을 그대로 드러냄
+    _parse_json_strict(raw_text)
+    return []
 
 
 def map_extracted_to_form_fields(
@@ -468,6 +549,26 @@ def map_extracted_to_form_fields(
     ):
         if cleaned.get(field):
             mapped[field] = cleaned[field]
+
+    # 4) 중개대상물 확인·설명서 자동 연동용 확장 항목 (`disc_` 접두어)
+    for disc_field in (
+        "completion_year",
+        "seismic_design",
+        "seismic_capacity",
+        "violation_status",
+        "violation_detail",
+        "land_use_district",
+        "land_use_zone",
+        "building_coverage_limit",
+        "floor_area_ratio_limit",
+        "other_use_restrictions",
+        "trust_status",
+        "joint_mortgage_status",
+        "official_land_price",
+        "official_building_price",
+    ):
+        if cleaned.get(disc_field):
+            mapped[f"disc_{disc_field}"] = cleaned[disc_field]
 
     return mapped
 
@@ -565,24 +666,36 @@ def extract_contract_fields_from_documents(
     started_at = time.monotonic()
 
     def _make_client(limit_sec: float) -> Any:
-        http_opts = types.HttpOptions(
-            timeout=int(limit_sec * 1000),
-            retry_options=types.HttpRetryOptions(attempts=1),
-        )
-        return genai.Client(api_key=api_key, http_options=http_opts), http_opts
+        # google-genai HttpOptions(timeout=...)는 서버 측 504 DEADLINE_EXCEEDED를 유발할 수 있어
+        # 순정 genai.Client를 사용하고 타임아웃은 _run_with_hard_timeout(ThreadPoolExecutor)로 제어한다.
+        return genai.Client(api_key=api_key), None
 
     def _call_model(model_name: str, limit_sec: float) -> Any:
         client, _ = _make_client(limit_sec)
-        return client.models.generate_content(
-            model=model_name,
-            contents=parts,
-            config=types.GenerateContentConfig(
-                temperature=0.0,
-                max_output_tokens=MAX_OCR_OUTPUT_TOKENS,
-                response_mime_type="application/json",
-                response_schema=ExtractedDocumentFields,
-            ),
-        )
+        cfg_kwargs: dict[str, Any] = {
+            "temperature": 0.0,
+            "max_output_tokens": MAX_OCR_OUTPUT_TOKENS,
+            "response_mime_type": "application/json",
+            "response_schema": ExtractedDocumentFields,
+        }
+        use_thinking_zero = _should_disable_thinking(model_name, types)
+        if use_thinking_zero:
+            cfg_kwargs["thinking_config"] = types.ThinkingConfig(thinking_budget=0)
+        try:
+            return client.models.generate_content(
+                model=model_name,
+                contents=parts,
+                config=types.GenerateContentConfig(**cfg_kwargs),
+            )
+        except Exception as cfg_exc:
+            if use_thinking_zero and any(k in str(cfg_exc).upper() for k in ("INVALID_ARGUMENT", "400", "THINKING")):
+                cfg_kwargs.pop("thinking_config", None)
+                return client.models.generate_content(
+                    model=model_name,
+                    contents=parts,
+                    config=types.GenerateContentConfig(**cfg_kwargs),
+                )
+            raise
 
     def _run_with_hard_timeout(fn: Callable[[], Any], limit_sec: float) -> Any:
         executor = ThreadPoolExecutor(max_workers=1)
@@ -813,22 +926,33 @@ def generate_legal_clauses_from_text(
     )
 
     def _call_clause_model(model_name: str, limit_sec: float) -> Any:
-        http_opts = types.HttpOptions(
-            timeout=int(limit_sec * 1000),
-            retry_options=types.HttpRetryOptions(attempts=1),
-        )
-        client = genai.Client(api_key=api_key, http_options=http_opts)
-        return client.models.generate_content(
-            model=model_name,
-            contents=prompt,
-            config=types.GenerateContentConfig(
-                system_instruction=_LEGAL_CLAUSE_SYSTEM_INSTRUCTION,
-                temperature=0.2,
-                max_output_tokens=1536,
-                response_mime_type="application/json",
-                response_schema=GeneratedLegalClauses,
-            ),
-        )
+        # 순정 genai.Client 사용 + _run_timeout(ThreadPoolExecutor)으로 안전하게 타임아웃 제어
+        client = genai.Client(api_key=api_key)
+        cfg_kwargs: dict[str, Any] = {
+            "system_instruction": _LEGAL_CLAUSE_SYSTEM_INSTRUCTION,
+            "temperature": 0.2,
+            "max_output_tokens": MAX_CLAUSE_OUTPUT_TOKENS,
+            "response_mime_type": "application/json",
+            "response_schema": GeneratedLegalClauses,
+        }
+        use_thinking_zero = _should_disable_thinking(model_name, types)
+        if use_thinking_zero:
+            cfg_kwargs["thinking_config"] = types.ThinkingConfig(thinking_budget=0)
+        try:
+            return client.models.generate_content(
+                model=model_name,
+                contents=prompt,
+                config=types.GenerateContentConfig(**cfg_kwargs),
+            )
+        except Exception as cfg_exc:
+            if use_thinking_zero and any(k in str(cfg_exc).upper() for k in ("INVALID_ARGUMENT", "400", "THINKING")):
+                cfg_kwargs.pop("thinking_config", None)
+                return client.models.generate_content(
+                    model=model_name,
+                    contents=prompt,
+                    config=types.GenerateContentConfig(**cfg_kwargs),
+                )
+            raise
 
     def _run_timeout(fn: Callable[[], Any], limit_sec: float) -> Any:
         executor = ThreadPoolExecutor(max_workers=1)
@@ -911,8 +1035,7 @@ def generate_legal_clauses_from_text(
         }
 
     try:
-        parsed = _parse_json_strict(response.text or "")
-        raw_list = parsed.get("clauses", [])
+        raw_list = _extract_clauses_resilient(response)
         cleaned = []
         for item in raw_list:
             text_item = str(item).strip()
@@ -933,4 +1056,9 @@ def generate_legal_clauses_from_text(
             "message": f"✨ AI 전문 변호사 특약 {len(cleaned)}개 항이 생성·추가되었습니다. [{model_note}]",
         }
     except Exception as exc:
-        return {"ok": False, "clauses": [], "message": f"AI 응답 파싱 실패: {type(exc).__name__}: {exc}"}
+        raw_preview = (getattr(response, "text", None) or "")[:240]
+        return {
+            "ok": False,
+            "clauses": [],
+            "message": f"AI 응답 파싱 실패: {type(exc).__name__}: {exc} (원본 일부: {raw_preview})",
+        }
