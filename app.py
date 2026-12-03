@@ -1112,7 +1112,13 @@ def _enhance_live_preview_html(printable_html: str) -> str:
         '<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes" />',
     )
 
-    zoom_toolbar_html = """<div class="zoom-controls">
+    zoom_badge_inline = (
+        '<span id="zoomBadge" class="zoom-badge-pill">화면맞춤</span>'
+        if 'id="zoomBadge"' not in enhanced
+        else ""
+    )
+    zoom_toolbar_html = f"""<div class="zoom-controls">
+      {zoom_badge_inline}
       <button type="button" id="btnZoomOut" title="축소">축소 -</button>
       <button type="button" id="btnZoomFit" title="화면 폭에 맞춤">화면맞춤</button>
       <button type="button" id="btnZoom100" title="A4 100% 크기로 크게 보기">크게 100%</button>
@@ -1150,15 +1156,32 @@ def _enhance_live_preview_html(printable_html: str) -> str:
           flex-direction: column !important;
           touch-action: pan-x pan-y pinch-zoom !important;
         }
-        .toolbar {
+        .toolbar,
+        .print-toolbar {
           flex-shrink: 0 !important;
           position: relative !important;
           top: 0 !important;
           left: 0 !important;
           width: 100% !important;
-          padding: 6px 8px !important;
+          padding: 6px 10px !important;
           gap: 6px !important;
           z-index: 300 !important;
+          display: flex !important;
+          align-items: center !important;
+          justify-content: space-between !important;
+          flex-wrap: wrap !important;
+        }
+        .zoom-badge-pill {
+          display: inline-flex;
+          align-items: center;
+          padding: 3px 8px;
+          border-radius: 999px;
+          background: rgba(245, 158, 11, 0.2);
+          border: 1px solid rgba(251, 191, 36, 0.6);
+          color: #fde68a;
+          font-size: 11.5px;
+          font-weight: 800;
+          white-space: nowrap;
         }
         .toolbar-meta {
           gap: 5px !important;
@@ -1234,17 +1257,29 @@ def _enhance_live_preview_html(printable_html: str) -> str:
           display: flex !important;
           flex-direction: column !important;
           align-items: flex-start !important;
-          padding: 8px 6px 24px 6px !important;
+          padding: 10px 8px 28px 8px !important;
           width: max-content !important;
           min-width: 100% !important;
           box-sizing: border-box !important;
           touch-action: pan-x pan-y pinch-zoom !important;
         }
+        .bundle-contract-wrap,
+        .bundle-disclosure-wrap {
+          width: 100% !important;
+          display: flex !important;
+          flex-direction: column !important;
+          align-items: center !important;
+        }
         .page-scale-slot {
-          margin: 0 auto !important;
+          margin: 0 auto 14px auto !important;
           touch-action: pan-x pan-y pinch-zoom !important;
         }
-        .a4-page {
+        .page-scale-slot > .a4-page,
+        .page-scale-slot > .disc-page {
+          margin: 0 !important;
+        }
+        .a4-page,
+        .disc-page {
           -webkit-font-smoothing: antialiased;
           text-rendering: optimizeLegibility;
           touch-action: pan-x pan-y pinch-zoom !important;
@@ -1464,8 +1499,13 @@ def _enhance_live_preview_html(printable_html: str) -> str:
       if (window.ResizeObserver && vpEl) {
         new ResizeObserver(function () { if (zoomMode === 'fit') applyZoom(); }).observe(vpEl);
       }
+      if (document.fonts && document.fonts.ready) {
+        document.fonts.ready.then(applyZoom);
+      }
       bindZoomControls();
       applyZoom();
+      setTimeout(applyZoom, 80);
+      setTimeout(applyZoom, 260);
     })();
   </script>"""
 
@@ -1473,6 +1513,11 @@ def _enhance_live_preview_html(printable_html: str) -> str:
     script_end = enhanced.rfind("</script>")
     if script_start != -1 and script_end != -1:
         enhanced = enhanced[:script_start] + zoom_script + enhanced[script_end + len("</script>"):]
+    elif "</body>" in enhanced:
+        # 확인·설명서 및 합본 HTML에는 기존 <script> 태그가 없으므로 </body> 직전에 </div> + zoom_script를 안전하게 주입
+        enhanced = enhanced.replace("</body>", zoom_script + "\n</body>", 1)
+    else:
+        enhanced = enhanced + zoom_script
     return enhanced
 
 
@@ -4708,16 +4753,18 @@ def main() -> None:
 
         # 바로 아래부터 A4 계약서 및 중개대상물 확인·설명서 미리보기만 시원하게 표시
         with st.container(key="preview_iframe_box"):
+            per_page_h = 1580 if active_view_mode == "preview" else 1220
             if preview_doc_mode == "disclosure":
                 active_printable_html = printable_disc_html
-                preview_height = max(1450, disc_context["total_pages"] * 1160)
+                preview_height = max(1480, disc_context["total_pages"] * per_page_h + 120)
             elif preview_doc_mode == "bundle":
                 active_printable_html = printable_bundle_html
                 c_pages = 2 if context["is_annex"] else 1
-                preview_height = max(2500, (c_pages + disc_context["total_pages"]) * 1160)
+                preview_height = max(2500, (c_pages + disc_context["total_pages"]) * per_page_h + 160)
             else:
                 active_printable_html = printable_contract_html
-                preview_height = 2450 if context["is_annex"] else 1380
+                c_pages = 2 if context["is_annex"] else 1
+                preview_height = max(1420, c_pages * per_page_h + 120)
 
             live_preview_html = _enhance_live_preview_html(active_printable_html)
             if hasattr(st, "iframe"):
