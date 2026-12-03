@@ -17,7 +17,7 @@ from typing import Any
 import streamlit as st
 import streamlit.components.v1 as components
 
-from modules import dashboard_tools
+from modules import contract_archive, dashboard_tools, law_api
 from utils.ai_extractor import (
     delete_gemini_api_key_from_secrets,
     extract_contract_fields_from_documents,
@@ -184,7 +184,7 @@ st.markdown(
         padding-right: 1rem !important;
         max-width: 100% !important;
       }
-      /* ==================== REALTY FLOW 모던 럭셔리 중앙 헤더 ==================== */
+      /* ==================== REALTY FLOW 슬림 모던 럭셔리 헤더 ==================== */
       .app-header-bar {
         position: relative;
         display: flex;
@@ -192,14 +192,14 @@ st.markdown(
         align-items: center;
         justify-content: center;
         text-align: center;
-        padding: 1.15rem 1.4rem 1.05rem 1.4rem;
-        border-radius: 14px;
+        padding: 0.48rem 1rem 0.44rem 1rem;
+        border-radius: 11px;
         background: linear-gradient(135deg, #0f172a 0%, #172136 52%, #1e293b 100%);
         border: 1px solid rgba(197, 164, 103, 0.28);
         border-bottom: 2px solid rgba(197, 164, 103, 0.72);
-        box-shadow: 0 8px 24px rgba(15, 23, 42, 0.16);
+        box-shadow: 0 4px 14px rgba(15, 23, 42, 0.14);
         color: #f8fafc;
-        margin-bottom: 0.65rem;
+        margin-bottom: 0.42rem;
         overflow: hidden;
       }
       .app-header-bar::before {
@@ -214,7 +214,7 @@ st.markdown(
       .app-header-title {
         margin: 0;
         font-family: 'Montserrat', 'Plus Jakarta Sans', sans-serif !important;
-        font-size: 2.05rem;
+        font-size: 1.42rem;
         font-weight: 800;
         letter-spacing: 0.16em;
         padding-left: 0.16em;
@@ -223,19 +223,92 @@ st.markdown(
         white-space: nowrap;
       }
       .app-header-divider {
-        width: 54px;
+        width: 44px;
         height: 1.5px;
-        margin: 0.48rem auto 0.45rem auto;
+        margin: 0.22rem auto 0.2rem auto;
         background: linear-gradient(90deg, transparent 0%, #c5a467 50%, transparent 100%);
       }
       .app-header-sub {
         margin: 0;
         font-family: 'Pretendard', 'Noto Sans KR', sans-serif;
-        font-size: 0.84rem;
+        font-size: 0.75rem;
         font-weight: 500;
         color: #94a3b8;
-        letter-spacing: 0.04em;
-        line-height: 1.4;
+        letter-spacing: 0.03em;
+        line-height: 1.3;
+      }
+      /* 우측 미리보기 전용 1줄 툴바 & 반응형 컨테이너 */
+      .st-key-preview_pane,
+      .st-key-preview_iframe_box {
+        max-width: 100% !important;
+        overflow-x: auto !important;
+      }
+      .st-key-preview_top_toolbar {
+        background: #f8fafc;
+        border: 1px solid #e2e8f0;
+        border-radius: 10px;
+        padding: 0.3rem 0.55rem;
+        margin-bottom: 0.35rem;
+      }
+      .st-key-top_slim_bar {
+        background: #ffffff;
+        border: 1px solid #e2e8f0;
+        border-radius: 11px;
+        padding: 0.35rem 0.55rem;
+        margin-bottom: 0.45rem;
+        box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05);
+      }
+      .preview-doc-id-mini {
+        font-size: 0.72rem;
+        color: #64748b;
+        font-weight: 600;
+        text-align: right;
+        white-space: nowrap;
+        margin-bottom: 2px;
+      }
+      /* 데스크탑·스마트폰 공통: 버튼 글자 세로 깨짐 방지 + 44px 터치 타겟 */
+      [data-testid="stButton"] button,
+      [data-testid="stDownloadButton"] button,
+      [data-testid="stLinkButton"] a {
+        white-space: nowrap !important;
+        word-break: keep-all !important;
+      }
+      @media (max-width: 768px) {
+        .block-container {
+          padding-top: 0.35rem !important;
+          padding-bottom: 1.2rem !important;
+          padding-left: 0.35rem !important;
+          padding-right: 0.35rem !important;
+        }
+        .app-header-bar {
+          padding: 0.42rem 0.65rem 0.38rem 0.65rem !important;
+          margin-bottom: 0.35rem !important;
+        }
+        .app-header-title {
+          font-size: 1.2rem !important;
+        }
+        .app-header-sub {
+          font-size: 0.7rem !important;
+        }
+        [data-testid="stButton"] button,
+        [data-testid="stDownloadButton"] button,
+        [data-testid="stLinkButton"] a {
+          min-height: 44px !important;
+          font-size: 0.88rem !important;
+          padding-left: 0.55rem !important;
+          padding-right: 0.55rem !important;
+          white-space: nowrap !important;
+          word-break: keep-all !important;
+        }
+        input, textarea, [data-baseweb="select"] > div {
+          min-height: 44px !important;
+        }
+        .st-key-preview_pane,
+        .st-key-preview_iframe_box {
+          max-width: 100% !important;
+          overflow-x: auto !important;
+          -webkit-overflow-scrolling: touch !important;
+        }
       }
       /* ==================== 좌측 작성툴 섹션 소제목(Expander) 세련된 컬러 포인트 ==================== */
       .st-key-form_pane [data-testid="stExpander"] {
@@ -985,6 +1058,48 @@ def inject_mobile_tab_css(active_tab: str) -> None:
         """,
         unsafe_allow_html=True,
     )
+
+
+def inject_view_mode_css(view_mode: str) -> None:
+    """보기 모드('split' | 'input' | 'preview')에 따라 좌측 입력 폼과 우측 A4 미리보기 표시 비율을 제어한다."""
+    if view_mode == "input":
+        rule = """
+          .st-key-workspace_split [data-testid="stColumn"]:has(.st-key-preview_pane) {
+            display: none !important;
+          }
+          .st-key-workspace_split [data-testid="stColumn"]:has(.st-key-form_pane) {
+            display: block !important;
+            flex: 1 1 100% !important;
+            width: 100% !important;
+            max-width: 100% !important;
+          }
+        """
+    elif view_mode == "preview":
+        rule = """
+          .st-key-workspace_split [data-testid="stColumn"]:has(.st-key-form_pane) {
+            display: none !important;
+          }
+          .st-key-workspace_split [data-testid="stColumn"]:has(.st-key-preview_pane) {
+            display: block !important;
+            flex: 1 1 100% !important;
+            width: 100% !important;
+            max-width: 100% !important;
+            position: static !important;
+            max-height: none !important;
+            overflow-y: visible !important;
+          }
+        """
+    else:
+        rule = """
+          @media (max-width: 768px) {
+            .st-key-workspace_split [data-testid="stColumn"]:has(.st-key-form_pane),
+            .st-key-workspace_split [data-testid="stColumn"]:has(.st-key-preview_pane) {
+              width: 100% !important;
+              max-width: 100% !important;
+            }
+          }
+        """
+    st.markdown(f"<style>{rule}</style>", unsafe_allow_html=True)
 
 
 def _enhance_live_preview_html(printable_html: str) -> str:
@@ -1825,6 +1940,12 @@ def ensure_state_initialized() -> None:
         )
     if "preview_doc_mode" not in st.session_state:
         st.session_state["preview_doc_mode"] = "contract"
+    if "rf_main_menu" not in st.session_state:
+        st.session_state["rf_main_menu"] = "editor"
+    if "rf_view_mode" not in st.session_state:
+        st.session_state["rf_view_mode"] = "split"
+    if "_last_rendered_clauses" not in st.session_state:
+        st.session_state["_last_rendered_clauses"] = []
     if "_expand_disclosure_section" not in st.session_state:
         st.session_state["_expand_disclosure_section"] = False
     if "color_mode" not in st.session_state:
@@ -2173,116 +2294,138 @@ def _field_display_name(field: str, p1_role: str, p2_role: str) -> str:
     return labels.get(field, field)
 
 
-def render_sidebar_saved_contracts(clauses_lib: dict[str, Any]) -> None:
-    """좌측 사이드바: 저장된 계약서 목록 (유형 필터, 상태 필터, 검색, 불러오기, 복사, 삭제)."""
+def render_sidebar_control_center(
+    clauses_lib: dict[str, Any],
+    configured_password: str,
+) -> tuple[str, Any, str, str, bool, bool]:
+    """좌측 사이드바 공통 컨트롤 센터 (① 메인 메뉴 3개 · ② 문서 다운로드 · ③ 인쇄·화면 설정)."""
     with st.sidebar:
-        st.markdown("## 📂 저장된 계약서 목록")
-        if st.button("➕ 새 계약서 작성", use_container_width=True, type="primary"):
-            start_new_contract(keep_type=True)
-            st.rerun()
+        st.markdown("### ◆ REALTY FLOW")
+
+        # ① 메인 메뉴 3개
+        cur_menu = st.session_state.get("rf_main_menu", "editor")
+        menu_items = [
+            ("editor", "📝 계약서 작성"),
+            ("archive", "📂 저장된 계약서함"),
+            ("law", "⚖️ 법령·판례 조회"),
+        ]
+        for m_key, m_label in menu_items:
+            if st.button(
+                m_label,
+                key=f"sb_nav_{m_key}",
+                type="primary" if cur_menu == m_key else "secondary",
+                use_container_width=True,
+            ):
+                if cur_menu != m_key:
+                    st.session_state["rf_main_menu"] = m_key
+                    st.rerun()
 
         st.markdown("---")
-        type_options = ["all"] + get_ordered_type_keys(clauses_lib)
-        type_filter = st.selectbox(
-            "계약 유형 필터",
-            options=type_options,
-            format_func=lambda k: "전체 유형" if k == "all" else clauses_lib[k]["label"],
-            key="sb_type_filter",
-        )
-        status_filter = st.selectbox(
-            "저장 상태",
-            options=["all", "draft", "completed"],
-            format_func=lambda s: {"all": "전체 상태", "draft": "🟡 임시저장", "completed": "🟢 최종 완료"}[s],
-            key="sb_status_filter",
-        )
-        search_q = st.text_input(
-            "검색 (소재지·시설명·당사자)",
-            key="sb_search_query",
-            placeholder="예: 오남, 홍길동, 요양원",
-        )
 
-        rows = list_contracts(
-            contract_type_filter=type_filter,
-            search_query=search_q,
-            status_filter=status_filter,
-        )
-        st.caption(f"총 **{len(rows)}건** 저장됨 (`data/contracts.db`)")
+        # ② 문서 다운로드 슬롯 (계약서 작성 화면에서 실시간 PDF/Word 버튼이 채워짐)
+        st.markdown("#### 🖨️ 문서 다운로드")
+        sidebar_dl_slot = st.container()
 
-        if not rows:
-            st.info("저장된 계약서가 없습니다. 상단의 [임시저장] 또는 [최종 누적 저장]을 이용해 보관하세요.")
-        else:
-            active_id = st.session_state.get("current_contract_id", "")
-            for row in rows:
-                cid = row["id"]
-                is_active = cid == active_id
-                status_badge = "🟢 완료" if row["status"] == "completed" else "🟡 임시저장"
-                att_cnt = int(row.get("attachment_count", 0) or 0)
-                att_badge = f" · 📎 {att_cnt}" if att_cnt > 0 else ""
-                amt = int(row.get("deposit_amount", 0) or 0)
-                amt_txt = f"{amt:,}원" if amt > 0 else "금액 미입력"
+        st.markdown("---")
 
-                with st.container(border=True):
-                    active_mark = " 👉 **[편집중]**" if is_active else ""
-                    st.markdown(f"**{status_badge}** · `{row['contract_type_label']}`{att_badge}{active_mark}")
-                    st.markdown(f"{row['title']}")
-                    st.caption(f"{amt_txt} | 수정: {row['updated_at'][:16]}")
+        # ③ 인쇄·화면 설정 (기본 접힘)
+        with st.expander("⚙️ 인쇄·화면 설정", expanded=False):
+            ui_font_scale = st.radio(
+                "🔤 글자 크기",
+                options=["보통", "크게", "아주 크게"],
+                horizontal=True,
+                key="ui_font_scale",
+            )
+            color_mode = st.radio(
+                "출력 색상",
+                options=["color", "bw"],
+                format_func=lambda m: "🎨 컬러" if m == "color" else "🖨️ 흑백",
+                horizontal=True,
+                key="color_mode",
+            )
+            blank_form_mode = st.toggle(
+                "📄 빈 양식 모드 (날짜·특약 비우기)",
+                key="blank_form_mode",
+                help="켜면 날짜를 '20  년  월  일' 빈칸으로 두고 기본 특약도 비워 수기용 빈 양식으로 출력합니다.",
+            )
+            draft_mode = st.toggle(
+                "초안 워터마크",
+                key="draft_mode",
+                help="미리보기 및 출력물 배경에 '사전 검토용 초안 (계약 효력 없음)' 표시",
+            )
+            st.button(
+                "🔒 문서 잠금",
+                key="sb_btn_lock_app",
+                use_container_width=True,
+                disabled=not bool(configured_password),
+                on_click=lambda: st.session_state.__setitem__("authenticated", False),
+                help=(
+                    "화면을 즉시 잠그고 비밀번호 입력 화면으로 돌아갑니다."
+                    if configured_password
+                    else "APP_PASSWORD가 설정되지 않은 로컬 환경에서는 비활성화됩니다."
+                ),
+            )
 
-                    b1, b2, b3 = st.columns([1.2, 1.2, 0.9])
-                    with b1:
-                        if st.button("열기", key=f"sb_open_{cid}", use_container_width=True):
-                            meta_row, payload, _ = load_contract(cid)
-                            if meta_row and payload:
-                                apply_loaded_payload(
-                                    contract_id=cid,
-                                    contract_type=meta_row["contract_type"],
-                                    status=meta_row["status"],
-                                    payload=payload,
-                                )
-                                st.toast(f"계약서를 불러왔습니다: {meta_row['title']}")
-                                st.rerun()
-                    with b2:
-                        if st.button("복사", key=f"sb_copy_{cid}", use_container_width=True, help="복사하여 새 계약 작성"):
-                            meta_row, payload, _ = load_contract(cid)
-                            if meta_row and payload:
-                                new_cid = generate_contract_id()
-                                apply_loaded_payload(
-                                    contract_id=new_cid,
-                                    contract_type=meta_row["contract_type"],
-                                    status="unsaved",
-                                    payload=payload,
-                                )
-                                st.toast(f"복사하여 새 계약({new_cid})을 시작했습니다.")
-                                st.rerun()
-                    with b3:
-                        if st.button("삭제", key=f"sb_del_{cid}", use_container_width=True):
-                            delete_contract(cid)
-                            if cid == active_id:
-                                start_new_contract(keep_type=True)
-                            st.toast("저장된 계약서 및 증빙서류를 삭제했습니다.")
+            st.markdown("---")
+            # 사용자 한글(.hwpx) 템플릿 업로드
+            sel_type_for_hwpx = st.session_state.get("contract_type", "nursing_home_transfer")
+            type_cfg_hwpx = clauses_lib.get(sel_type_for_hwpx) or {}
+            hwpx_label = type_cfg_hwpx.get("label", sel_type_for_hwpx)
+            has_user_hwpx = has_custom_hwpx_template(sel_type_for_hwpx)
+            st.markdown(f"**📘 사용자 한글(.hwpx) 템플릿** {'(등록됨)' if has_user_hwpx else '(선택)'}")
+            uploaded_hwpx = st.file_uploader(
+                f"{hwpx_label} 전용 .hwpx",
+                type=["hwpx"],
+                key=f"hwpx_uploader_{sel_type_for_hwpx}",
+                label_visibility="collapsed",
+            )
+            hc1, hc2 = st.columns(2)
+            with hc1:
+                if st.button(
+                    "📤 등록",
+                    disabled=uploaded_hwpx is None,
+                    use_container_width=True,
+                    key=f"hwpx_save_btn_{sel_type_for_hwpx}",
+                ):
+                    if uploaded_hwpx is not None:
+                        ok_up, up_msg, _ = save_custom_hwpx_template(
+                            sel_type_for_hwpx, uploaded_hwpx.getvalue()
+                        )
+                        if ok_up:
+                            st.success(up_msg)
                             st.rerun()
+                        else:
+                            st.error(up_msg)
+            with hc2:
+                if st.button(
+                    "🗑️ 해제",
+                    disabled=not has_user_hwpx,
+                    use_container_width=True,
+                    key=f"hwpx_reset_btn_{sel_type_for_hwpx}",
+                ):
+                    reset_custom_hwpx_template(sel_type_for_hwpx)
+                    st.success("사용자 .hwpx 템플릿이 해제되었습니다.")
+                    st.rerun()
+            if st.checkbox("지원 치환 태그 보기", key=f"show_tags_{sel_type_for_hwpx}"):
+                st.markdown("\n".join(f"- `{tag}`: {desc}" for tag, desc in HWPX_PLACEHOLDER_GUIDE))
 
-        # 사이드바 최하단: Gemini API 키 설정 접이식 메뉴
-        st.markdown("---")
-        current_key = get_gemini_api_key(st.secrets)
-        key_status_badge = f"활성화됨 ({mask_api_key(current_key)})" if current_key else "미설정"
-        with st.expander(f"🔑 Gemini API 키 설정 ({key_status_badge})", expanded=False):
-            if current_key:
-                st.success(f"✅ 현재 설정됨: `{mask_api_key(current_key)}`")
-            else:
-                st.caption("Google AI Studio에서 발급받은 Gemini API 키를 붙여넣고 [저장]을 누르세요.")
-
+            st.markdown("---")
+            # Gemini API 키 설정 (기존 기능 보존)
+            current_key = get_gemini_api_key(st.secrets)
+            key_badge = f"활성 ({mask_api_key(current_key)})" if current_key else "미설정"
+            st.markdown(f"**🔑 Gemini API 키** ({key_badge})")
             key_input = st.text_input(
                 "Gemini API 키",
                 type="password",
                 placeholder="AIza...",
                 key="sb_gemini_api_key_input",
+                label_visibility="collapsed",
             )
-            k1, k2 = st.columns([1.4, 1.0])
+            k1, k2 = st.columns(2)
             with k1:
-                if st.button("💾 저장", key="sb_save_gemini_key_btn", type="primary", use_container_width=True):
+                if st.button("💾 키 저장", key="sb_save_gemini_key_btn", type="primary", use_container_width=True):
                     ok_save, save_msg = save_gemini_api_key_to_secrets(key_input)
                     if ok_save:
-                        # 이전 NO_API_KEY 오류 배너가 남아있으면 즉시 제거
                         last_ai = st.session_state.get("ai_last_result")
                         if isinstance(last_ai, dict) and last_ai.get("error_type") == "NO_API_KEY":
                             st.session_state["ai_last_result"] = None
@@ -2293,7 +2436,7 @@ def render_sidebar_saved_contracts(clauses_lib: dict[str, Any]) -> None:
                         st.rerun()
             with k2:
                 if st.button(
-                    "🗑️ 삭제",
+                    "🗑️ 키 삭제",
                     key="sb_del_gemini_key_btn",
                     disabled=not current_key,
                     use_container_width=True,
@@ -2301,7 +2444,6 @@ def render_sidebar_saved_contracts(clauses_lib: dict[str, Any]) -> None:
                     delete_gemini_api_key_from_secrets()
                     st.session_state["sb_gemini_key_feedback"] = ("info", "저장된 Gemini API 키가 삭제되었습니다.")
                     st.rerun()
-
             fb = st.session_state.pop("sb_gemini_key_feedback", None)
             if fb:
                 lvl, fb_msg = fb
@@ -2311,7 +2453,8 @@ def render_sidebar_saved_contracts(clauses_lib: dict[str, Any]) -> None:
                     st.error(fb_msg)
                 else:
                     st.info(fb_msg)
-            st.caption("저장 경로: `.streamlit/secrets.toml` (PC 로컬 전용)")
+
+    return cur_menu, sidebar_dl_slot, ui_font_scale, color_mode, blank_form_mode, draft_mode
 
 
 def render_attachments_and_ai_panel(
@@ -3602,95 +3745,18 @@ def main() -> None:
     _consume_pending_autofill()
     clauses_lib = load_clauses_library()
 
-    # 좌측 사이드바: 저장된 계약서 목록
-    render_sidebar_saved_contracts(clauses_lib)
+    # 좌측 사이드바 공통 컨트롤 센터 (① 메인 메뉴 3개 · ② 문서 다운로드 슬롯 · ③ 인쇄·화면 설정)
+    (
+        active_menu,
+        sidebar_dl_slot,
+        ui_font_scale,
+        color_mode,
+        blank_form_mode,
+        draft_mode,
+    ) = render_sidebar_control_center(clauses_lib, configured_password)
+    inject_font_scale_css(ui_font_scale)
 
-    type_keys = get_ordered_type_keys(clauses_lib)
-    type_labels = {k: clauses_lib[k]["label"] for k in type_keys}
-    active_type_key = st.session_state.get("contract_type", "nursing_home_transfer")
-    if active_type_key not in CONTRACT_TYPE_THEMES:
-        active_type_key = "nursing_home_transfer"
-    theme = CONTRACT_TYPE_THEMES[active_type_key]
-    active_type_label = type_labels.get(active_type_key, "🏥 [요양시설] 요양원 양도·양수")
-    active_cat_label = theme.get("category", "계약서")
-
-    # 선택된 계약 유형 카테고리에 따른 전용 고급 선택 카드·드롭다운 동적 테마 CSS (19px 굵은 글씨 강조)
-    st.markdown(
-        f"""
-        <style>
-          .st-key-contract_type_card {{
-            border: 3px solid {theme['primary']} !important;
-            border-left: 7px solid {theme['primary']} !important;
-            background: linear-gradient(135deg, {theme['soft_bg']} 0%, #ffffff 100%) !important;
-            border-radius: 14px !important;
-            padding: 0.7rem 0.9rem 0.8rem 0.9rem !important;
-            box-shadow: 0 6px 18px rgba(15, 23, 42, 0.12) !important;
-          }}
-          .st-key-contract_type_card .type-active-badge {{
-            font-size: 0.9rem !important;
-            font-weight: 900 !important;
-            padding: 4px 12px !important;
-            letter-spacing: 0.03em !important;
-            box-shadow: 0 2px 6px rgba(15, 23, 42, 0.14) !important;
-          }}
-          .st-key-contract_type_card .type-hint-badge {{
-            font-size: 0.82rem !important;
-            font-weight: 800 !important;
-            padding: 3px 10px !important;
-          }}
-          .st-key-contract_type [data-baseweb="select"] > div {{
-            border: 2.5px solid {theme['primary']} !important;
-            border-radius: 11px !important;
-            background-color: #ffffff !important;
-            box-shadow: 0 3px 10px rgba(15, 23, 42, 0.1) !important;
-            min-height: 54px !important;
-            padding: 4px 8px 4px 10px !important;
-            cursor: pointer !important;
-            transition: all 0.16s ease !important;
-          }}
-          .st-key-contract_type [data-baseweb="select"] > div:hover {{
-            border-color: {theme['hover']} !important;
-            background-color: {theme['soft_bg']} !important;
-            box-shadow: 0 5px 15px rgba(15, 23, 42, 0.18) !important;
-          }}
-          .st-key-contract_type [data-baseweb="select"] span,
-          .st-key-contract_type [data-baseweb="select"] div[value],
-          .st-key-contract_type [data-baseweb="select"] input {{
-            font-size: 19px !important;
-            font-weight: 900 !important;
-            color: {theme['primary']} !important;
-            letter-spacing: -0.01em !important;
-          }}
-          .st-key-contract_type [data-baseweb="select"] svg {{
-            background-color: {theme['primary']} !important;
-            color: #ffffff !important;
-            fill: #ffffff !important;
-            width: 34px !important;
-            height: 34px !important;
-            padding: 6px !important;
-            border-radius: 9px !important;
-            transition: background-color 0.16s ease, transform 0.16s ease !important;
-          }}
-          .st-key-contract_type [data-baseweb="select"] > div:hover svg {{
-            background-color: {theme['hover']} !important;
-            transform: scale(1.06) !important;
-          }}
-          @media (max-width: 768px) {{
-            .st-key-contract_type [data-baseweb="select"] span,
-            .st-key-contract_type [data-baseweb="select"] div[value],
-            .st-key-contract_type [data-baseweb="select"] input {{
-              font-size: 19px !important;
-              font-weight: 900 !important;
-            }}
-            .st-key-contract_type [data-baseweb="select"] > div {{
-              min-height: 54px !important;
-            }}
-          }}
-        </style>
-        """,
-        unsafe_allow_html=True,
-    )
-
+    # 초슬림 네이비 타이틀 배너 (세로 공간 극대화)
     st.markdown(
         """
         <div class="app-header-bar">
@@ -3702,67 +3768,145 @@ def main() -> None:
         unsafe_allow_html=True,
     )
 
-    # ==================== 화면 글자 크기 조절 바 (모바일·PC 공용) ====================
-    with st.container(key="font_size_bar"):
-        ui_font_scale = st.radio(
-            "🔤 글자 크기",
-            options=["보통", "크게", "아주 크게"],
-            horizontal=True,
-            key="ui_font_scale",
+    # 메뉴 라우팅: 📂 저장된 계약서함 / ⚖️ 법령·판례 조회
+    if active_menu == "archive":
+        with sidebar_dl_slot:
+            st.caption("📝 계약서 작성 화면에서 PDF·Word 다운로드가 활성화됩니다.")
+        contract_archive.render_contract_archive(
+            clauses_lib=clauses_lib,
+            on_load_contract=apply_loaded_payload,
+            on_new_contract=lambda: start_new_contract(keep_type=True),
         )
-    inject_font_scale_css(ui_font_scale)
+        return
 
-    # ==================== 상단 제어 바 (1행: 강화된 계약유형 카드 · 색상모드 · 빈 양식/초안 · 예시/초기화) ====================
-    with st.container(key="top_controls_row"):
-        ctrl1, ctrl2, ctrl3, ctrl4 = st.columns([2.75, 1.35, 1.45, 1.35], gap="small")
-        with ctrl1:
-            with st.container(key="contract_type_card"):
-                st.markdown(
-                    f"""
-                    <div class="type-card-header">
-                      <span class="type-active-badge" style="background:{theme['primary']};">{active_cat_label}</span>
-                      <span class="type-hint-badge" style="background:{theme['badge_bg']}; color:{theme['primary']}; border:1.5px solid {theme['primary']};">▼ 계약 유형 변경</span>
-                    </div>
-                    """,
-                    unsafe_allow_html=True,
-                )
-                selected_type = st.selectbox(
-                    "계약 유형 선택",
-                    options=type_keys,
-                    format_func=lambda k: type_labels[k],
-                    key="contract_type",
-                    label_visibility="collapsed",
-                )
-        with ctrl2:
-            color_mode = st.radio(
-                "출력 색상 모드",
-                options=["color", "bw"],
-                format_func=lambda m: "🎨 컬러" if m == "color" else "🖨️ 흑백",
-                horizontal=True,
-                key="color_mode",
+    if active_menu == "law":
+        with sidebar_dl_slot:
+            st.caption("📝 계약서 작성 화면에서 PDF·Word 다운로드가 활성화됩니다.")
+        law_api.render_law_lookup_view()
+        return
+
+    # ==================== 메인 뷰: 📝 계약서 작성 ====================
+    type_keys = get_ordered_type_keys(clauses_lib)
+    type_labels = {k: clauses_lib[k]["label"] for k in type_keys}
+    active_type_key = st.session_state.get("contract_type", "nursing_home_transfer")
+    if active_type_key not in CONTRACT_TYPE_THEMES:
+        active_type_key = "nursing_home_transfer"
+    theme = CONTRACT_TYPE_THEMES[active_type_key]
+
+    # 선택된 계약 유형에 따른 컴팩트 드롭다운 테마 CSS
+    st.markdown(
+        f"""
+        <style>
+          .st-key-contract_type [data-baseweb="select"] > div {{
+            border: 2px solid {theme['primary']} !important;
+            border-radius: 9px !important;
+            background-color: {theme['soft_bg']} !important;
+            min-height: 44px !important;
+            padding: 2px 8px !important;
+            cursor: pointer !important;
+            transition: all 0.15s ease !important;
+          }}
+          .st-key-contract_type [data-baseweb="select"] > div:hover {{
+            border-color: {theme['hover']} !important;
+            background-color: #ffffff !important;
+          }}
+          .st-key-contract_type [data-baseweb="select"] span,
+          .st-key-contract_type [data-baseweb="select"] div[value],
+          .st-key-contract_type [data-baseweb="select"] input {{
+            font-size: 15px !important;
+            font-weight: 800 !important;
+            color: {theme['primary']} !important;
+            letter-spacing: -0.01em !important;
+          }}
+          .st-key-contract_type [data-baseweb="select"] svg {{
+            background-color: {theme['primary']} !important;
+            color: #ffffff !important;
+            fill: #ffffff !important;
+            width: 26px !important;
+            height: 26px !important;
+            padding: 4px !important;
+            border-radius: 7px !important;
+          }}
+          @media (max-width: 768px) {{
+            .st-key-contract_type [data-baseweb="select"] span,
+            .st-key-contract_type [data-baseweb="select"] div[value],
+            .st-key-contract_type [data-baseweb="select"] input {{
+              font-size: 15.5px !important;
+            }}
+          }}
+        </style>
+        """,
+        unsafe_allow_html=True,
+    )
+
+    # ==================== 초슬림 1줄 컨트롤 바 ====================
+    # [+ 새 계약서] + 계약 유형 선택 + [예시] [초기화] + 보기 모드 전환 (좌우 분할 / 입력 집중 / 문서 전체 보기)
+    active_view_mode = st.session_state.get("rf_view_mode", "split")
+    if active_view_mode not in ("split", "input", "preview"):
+        active_view_mode = "split"
+
+    with st.container(key="top_slim_bar"):
+        c_new, c_type, c_sample, c_reset, c_v_split, c_v_in, c_v_pre = st.columns(
+            [1.05, 2.35, 0.72, 0.82, 1.05, 1.05, 1.2],
+            gap="small",
+        )
+        with c_new:
+            if st.button(
+                "➕ 새 계약서",
+                key="btn_top_new_contract",
+                use_container_width=True,
+                help="현재 화면을 비우고 새 문서 ID로 계약서를 시작합니다.",
+            ):
+                start_new_contract(keep_type=True)
+                st.rerun()
+        with c_type:
+            selected_type = st.selectbox(
+                "계약 유형 선택",
+                options=type_keys,
+                format_func=lambda k: type_labels[k],
+                key="contract_type",
+                label_visibility="collapsed",
             )
-        with ctrl3:
-            blank_form_mode = st.toggle(
-                "📄 빈 양식 모드 (날짜·특약 비우기)",
-                key="blank_form_mode",
-                help="켜면 날짜를 '20  년  월  일' 빈칸으로 두고 기본 특약 문구도 모두 비워 수기용 완전 빈 양식으로 출력합니다.",
-            )
-            draft_mode = st.toggle(
-                "초안 워터마크",
-                key="draft_mode",
-                help="미리보기 및 출력물 배경에 '사전 검토용 초안 (계약 효력 없음)' 표시",
-            )
-        with ctrl4:
-            with st.container(key="quick_tools_row"):
-                qt1, qt2 = st.columns(2, gap="small")
-                with qt1:
-                    if st.button("📋 예시", use_container_width=True, help="선택한 계약 유형의 예시 데이터를 채웁니다."):
-                        apply_sample_to_form(selected_type)
-                        st.rerun()
-                with qt2:
-                    if st.button("🧹 초기화", use_container_width=True, help="모든 입력값을 빈칸/0원으로 초기화하고 빈 양식 모드로 전환합니다."):
-                        reset_form_to_empty()
-                        st.rerun()
+        with c_sample:
+            if st.button("📋 예시", key="btn_top_sample", use_container_width=True, help="선택한 계약 유형의 예시 데이터를 채웁니다."):
+                apply_sample_to_form(selected_type)
+                st.rerun()
+        with c_reset:
+            if st.button("🧹 초기화", key="btn_top_reset", use_container_width=True, help="모든 입력값을 초기화하고 빈 양식 모드로 전환합니다."):
+                reset_form_to_empty()
+                st.rerun()
+        with c_v_split:
+            if st.button(
+                "🖥️ 좌우 분할",
+                key="btn_vm_split",
+                type="primary" if active_view_mode == "split" else "secondary",
+                use_container_width=True,
+                help="PC 기본 보기: 좌측 입력 45% + 우측 A4 미리보기 55%",
+            ):
+                st.session_state["rf_view_mode"] = "split"
+                st.rerun()
+        with c_v_in:
+            if st.button(
+                "✏️ 입력 집중",
+                key="btn_vm_input",
+                type="primary" if active_view_mode == "input" else "secondary",
+                use_container_width=True,
+                help="입력 폼만 100% 폭으로 넓게 보기 (모바일/빠른 입력 추천)",
+            ):
+                st.session_state["rf_view_mode"] = "input"
+                st.rerun()
+        with c_v_pre:
+            if st.button(
+                "📄 문서 전체 보기",
+                key="btn_vm_preview",
+                type="primary" if active_view_mode == "preview" else "secondary",
+                use_container_width=True,
+                help="A4 계약서·확인설명서만 100% 크게 보기 (고객 상담·모바일 확인 추천)",
+            ):
+                st.session_state["rf_view_mode"] = "preview"
+                st.rerun()
+
+    inject_view_mode_css(active_view_mode)
 
     type_cfg = clauses_lib[selected_type]
     meta = get_type_meta(selected_type)
@@ -3772,64 +3916,12 @@ def main() -> None:
     current_cid = st.session_state["current_contract_id"]
     current_status = st.session_state.get("current_contract_status", "unsaved")
 
-    # 상단 제어 바 (2행: 문서 ID + 모바일에서도 가로 3등분 1줄 [🔒 잠금 | 💾 임시저장 | ✅ 최종 저장])
-    status_label_map = {"unsaved": "⚪ 미저장 새 문서", "draft": "🟡 임시저장됨", "completed": "🟢 최종 저장 완료"}
-    save_bar_left, save_bar_right = st.columns([2.2, 2.8], gap="small")
-    with save_bar_left:
-        st.markdown(
-            f'<div class="doc-id-pill">문서 ID: {current_cid} &nbsp;|&nbsp; {status_label_map.get(current_status, "⚪ 미저장")}</div>',
-            unsafe_allow_html=True,
-        )
-    with save_bar_right:
-        with st.container(key="action_buttons_row"):
-            act1, act2, act3 = st.columns(3, gap="small")
-            with act1:
-                st.button(
-                    "🔒 잠금",
-                    use_container_width=True,
-                    disabled=not bool(configured_password),
-                    on_click=lambda: st.session_state.__setitem__("authenticated", False),
-                    help=(
-                        "화면을 즉시 잠그고 비밀번호 입력 화면으로 돌아갑니다."
-                        if configured_password
-                        else "APP_PASSWORD가 설정되지 않은 로컬 환경에서는 비밀번호 잠금이 비활성화되어 있습니다."
-                    ),
-                )
-            with act2:
-                save_draft_clicked = st.button("💾 임시저장", use_container_width=True)
-            with act3:
-                save_final_clicked = st.button("✅ 최종 저장", use_container_width=True, type="primary")
-
     live_form: dict[str, Any] = dict(st.session_state["_form_data"])
 
-    # ==================== 모바일 전용 [✏️ 계약서 입력 / 📄 계약서 크게 보기] 전환 바 ====================
-    active_mob_tab = st.session_state.get("mobile_active_tab", "input")
-    with st.container(key="mobile_view_switch"):
-        mt1, mt2 = st.columns(2, gap="small")
-        with mt1:
-            if st.button(
-                "✏️ 계약서 입력",
-                key="btn_mob_tab_input",
-                type="primary" if active_mob_tab == "input" else "secondary",
-                use_container_width=True,
-            ):
-                st.session_state["mobile_active_tab"] = "input"
-                st.rerun()
-        with mt2:
-            if st.button(
-                "📄 계약서 크게 보기",
-                key="btn_mob_tab_preview",
-                type="primary" if active_mob_tab == "preview" else "secondary",
-                use_container_width=True,
-            ):
-                st.session_state["mobile_active_tab"] = "preview"
-                st.rerun()
-    inject_mobile_tab_css(active_mob_tab)
-
-    # ==================== 좌측 콤팩트 입력 폼(3.5) / 우측 대형 실시간 A4 미리보기(6.5) ====================
+    # ==================== 좌측 입력 영역(45%) / 우측 문서 미리보기 전용(55%) ====================
     workspace_box = st.container(key="workspace_split")
     with workspace_box:
-        col_form, col_preview = st.columns([3.5, 6.5], gap="medium")
+        col_form, col_preview = st.columns([4.5, 5.5], gap="medium")
 
     with col_form, st.container(key="form_pane"):
         # 0. 최상단: 증빙서류 촬영·갤러리 업로드 보관 및 AI 자동 채우기
@@ -4408,31 +4500,25 @@ def main() -> None:
         # ⑥ 중개대상물 확인·설명서 (주거용[Ⅰ] / 비주거용[Ⅱ] / 토지[Ⅲ] 자동 연동)
         live_disclosure = render_disclosure_editor(selected_type, live_form, blank_form_mode)
 
+        # 입력 집중 모드('input')에서는 우측 툴바가 숨겨지므로 하단에 콤팩트 저장 바 표시
+        input_save_draft = False
+        input_save_final = False
+        if active_view_mode == "input":
+            st.markdown("---")
+            is1, is2 = st.columns(2, gap="small")
+            with is1:
+                input_save_draft = st.button("💾 임시저장", key="btn_input_save_draft", use_container_width=True)
+            with is2:
+                input_save_final = st.button(
+                    "✅ 최종 저장", key="btn_input_save_final", type="primary", use_container_width=True
+                )
+
     # canonical 세션 동기화
     st.session_state["_form_data"] = dict(live_form)
     st.session_state["_disclosure_data"] = dict(live_disclosure)
+    st.session_state["_last_rendered_clauses"] = [] if blank_form_mode else list(rendered_clauses)
 
-    # 임시저장 / 최종 누적 저장 처리 (live_form 및 특약 상태 수집 직후 실행)
-    if save_draft_clicked or save_final_clicked:
-        target_status = "completed" if save_final_clicked else "draft"
-        storage_payload = _build_storage_payload(live_form, selected_type, type_cfg)
-        save_contract(
-            contract_id=current_cid,
-            contract_type=selected_type,
-            contract_type_label=type_cfg["label"],
-            status=target_status,
-            payload=storage_payload,
-        )
-        st.session_state["current_contract_status"] = target_status
-        msg = (
-            f"✅ 최종 누적 저장 완료 ({current_cid})"
-            if target_status == "completed"
-            else f"💾 임시저장 완료 ({current_cid}) — 브라우저를 닫아도 이어서 작성할 수 있습니다."
-        )
-        st.toast(msg)
-        st.rerun()
-
-    # ==================== 공통 컨텍스트 빌드 및 교차검증 ====================
+    # ==================== 공통 컨텍스트 빌드 ====================
     form_payload = dict(live_form)
     form_payload["doc_id"] = current_cid
     form_payload["contract_type"] = selected_type
@@ -4454,213 +4540,173 @@ def main() -> None:
         color_mode=color_mode,
     )
     disc_meta = disc_context["disc_meta"]
-    is_valid = context["is_valid"]
 
-    # ==================== 우측 실시간 A4 미리보기 및 출력 제어 ====================
+    date_tag = str(live_form.get("contract_date") or date.today()).replace("-", "")
+    color_tag = "_컬러" if color_mode == "color" else "_흑백"
+    draft_tag = "_초안" if draft_mode else ""
+    clean_type_name = meta.get("short_label", type_cfg["label"]).replace(" ", "_")
+    base_filename = f"{clean_type_name}_계약서_{date_tag}{color_tag}{draft_tag}"
+    disc_filename = f"{clean_type_name}_확인설명서_{disc_meta['code']}_{date_tag}{color_tag}"
+    bundle_filename = f"{clean_type_name}_계약서+확인설명서_합본_{date_tag}{color_tag}{draft_tag}"
+
+    printable_contract_html = render_html(context, include_print_toolbar=True)
+    printable_disc_html = render_disclosure_html(disc_context, include_print_toolbar=True)
+    printable_bundle_html = render_bundle_html(context, disc_context, include_print_toolbar=True)
+    has_user_hwpx = has_custom_hwpx_template(selected_type)
+
+    # ==================== 좌측 사이드바 ② 문서 다운로드 섹션 채우기 ====================
+    with sidebar_dl_slot:
+        bundle_digest = hashlib.sha256(printable_bundle_html.encode("utf-8")).hexdigest()[:16]
+        b_pdf_bytes, b_pdf_msg = _generate_bundle_pdf_cached(bundle_digest, context, disc_context)
+        if b_pdf_bytes is not None:
+            st.download_button(
+                "📦 합본 PDF (계약+확인서)",
+                data=b_pdf_bytes,
+                file_name=f"{bundle_filename}.pdf",
+                mime="application/pdf",
+                key="sb_dl_bundle_pdf",
+                use_container_width=True,
+                type="primary",
+                help=f"계약서 + {disc_meta['label']} 합본 A4 PDF ({b_pdf_msg})",
+            )
+        else:
+            st.download_button(
+                "📦 합본 인쇄용 HTML",
+                data=printable_bundle_html.encode("utf-8"),
+                file_name=f"{bundle_filename}.html",
+                mime="text/html",
+                key="sb_dl_bundle_html",
+                use_container_width=True,
+                type="primary",
+                help=b_pdf_msg,
+            )
+
+        html_digest = hashlib.sha256(printable_contract_html.encode("utf-8")).hexdigest()[:16]
+        pdf_bytes, pdf_msg = _generate_pdf_cached(html_digest, context)
+        if pdf_bytes is not None:
+            st.download_button(
+                "📄 계약서 PDF",
+                data=pdf_bytes,
+                file_name=f"{base_filename}.pdf",
+                mime="application/pdf",
+                key="sb_dl_contract_pdf",
+                use_container_width=True,
+                help=f"계약서만 A4 PDF 저장 ({pdf_msg})",
+            )
+        else:
+            st.download_button(
+                "🖨️ 계약서 HTML",
+                data=printable_contract_html.encode("utf-8"),
+                file_name=f"{base_filename}_인쇄용.html",
+                mime="text/html",
+                key="sb_dl_contract_html",
+                use_container_width=True,
+                help=pdf_msg,
+            )
+
+        disc_digest = hashlib.sha256(printable_disc_html.encode("utf-8")).hexdigest()[:16]
+        d_pdf_bytes, d_pdf_msg = _generate_disclosure_pdf_cached(disc_digest, disc_context)
+        if d_pdf_bytes is not None:
+            st.download_button(
+                "📋 확인·설명서 PDF",
+                data=d_pdf_bytes,
+                file_name=f"{disc_filename}.pdf",
+                mime="application/pdf",
+                key="sb_dl_disc_pdf",
+                use_container_width=True,
+                help=f"{disc_meta['label']} ({disc_context['total_pages']}쪽) A4 PDF ({d_pdf_msg})",
+            )
+        else:
+            st.download_button(
+                "📋 확인·설명서 HTML",
+                data=printable_disc_html.encode("utf-8"),
+                file_name=f"{disc_filename}.html",
+                mime="text/html",
+                key="sb_dl_disc_html",
+                use_container_width=True,
+                help=d_pdf_msg,
+            )
+
+        docx_bytes = generate_docx(context)
+        st.download_button(
+            "📝 Word (.docx)",
+            data=docx_bytes,
+            file_name=f"{base_filename}.docx",
+            mime="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            key="sb_dl_docx",
+            use_container_width=True,
+            help="MS Word 및 아래아한글에서 편집 가능한 계약서 파일",
+        )
+
+        if has_user_hwpx:
+            hwpx_bytes = generate_hwpx(context)
+            st.download_button(
+                "📘 사용자 한글 (.hwpx)",
+                data=hwpx_bytes,
+                file_name=f"{base_filename}.hwpx",
+                mime="application/hwp+zip",
+                key="sb_dl_hwpx",
+                use_container_width=True,
+            )
+
+    # ==================== 우측 실시간 A4 미리보기 전용 패널 (초슬림 1줄 툴바 + 순수 문서 뷰) ====================
+    save_draft_clicked = False
+    save_final_clicked = False
+    status_short_map = {"unsaved": "미저장", "draft": "임시저장", "completed": "저장완료"}
+    status_short = status_short_map.get(current_status, "미저장")
+
     with col_preview, st.container(key="preview_pane"):
-        with st.container(key="preview_actions_box"):
-            # 문서 미리보기 전환기 (계약서 / 확인·설명서 / 합본)
-            doc_mode_opts = ["contract", "disclosure", "bundle"]
-            doc_mode_labels = {
-                "contract": "📄 계약서 보기",
-                "disclosure": f"📋 확인·설명서 ({disc_meta['short_label']} · {disc_context['total_pages']}쪽)",
-                "bundle": "📦 합본 미리보기 (계약서+확인설명서)",
-            }
-            preview_doc_mode = st.radio(
-                "미리보기 문서 선택",
-                options=doc_mode_opts,
-                format_func=lambda k: doc_mode_labels[k],
-                horizontal=True,
-                key="preview_doc_mode",
-                label_visibility="collapsed",
+        # 맨 위 딱 1줄 툴바: [계약서 | 확인·설명서 | 합본] 전환 탭 + 작은 문서 ID + [임시저장] [최종 저장]
+        with st.container(key="preview_top_toolbar"):
+            pt_tabs, pt_meta, pt_draft, pt_final = st.columns([2.55, 1.05, 0.85, 0.9], gap="small")
+            with pt_tabs:
+                doc_mode_opts = ["contract", "disclosure", "bundle"]
+                doc_mode_labels = {
+                    "contract": "계약서",
+                    "disclosure": "확인·설명서",
+                    "bundle": "합본",
+                }
+                preview_doc_mode = st.radio(
+                    "미리보기 문서 선택",
+                    options=doc_mode_opts,
+                    format_func=lambda k: doc_mode_labels[k],
+                    horizontal=True,
+                    key="preview_doc_mode",
+                    label_visibility="collapsed",
+                )
+            with pt_meta:
+                st.markdown(
+                    f'<div class="preview-doc-id-mini">{current_cid} · {status_short}</div>',
+                    unsafe_allow_html=True,
+                )
+            with pt_draft:
+                save_draft_clicked = st.button("💾 임시저장", key="btn_preview_save_draft", use_container_width=True)
+            with pt_final:
+                save_final_clicked = st.button(
+                    "✅ 최종 저장", key="btn_preview_save_final", type="primary", use_container_width=True
+                )
+
+        # 임시저장 / 최종 저장 처리
+        if save_draft_clicked or save_final_clicked or input_save_draft or input_save_final:
+            target_status = "completed" if (save_final_clicked or input_save_final) else "draft"
+            storage_payload = _build_storage_payload(live_form, selected_type, type_cfg)
+            save_contract(
+                contract_id=current_cid,
+                contract_type=selected_type,
+                contract_type_label=type_cfg["label"],
+                status=target_status,
+                payload=storage_payload,
             )
-
-            is_blank_amounts = (
-                context["deposit"] == 0
-                and context["down_payment"] == 0
-                and context["interim_payment"] == 0
-                and context["balance"] == 0
+            st.session_state["current_contract_status"] = target_status
+            msg = (
+                f"✅ 최종 저장 완료 ({current_cid})"
+                if target_status == "completed"
+                else f"💾 임시저장 완료 ({current_cid})"
             )
-            if blank_form_mode:
-                st.info(
-                    f"📄 **[완전 빈 양식 모드]** 계약서와 **{disc_meta['label']}** 모두 수기 작성용 빈 양식으로 바로 인쇄·다운로드할 수 있습니다."
-                )
-            elif is_blank_amounts:
-                st.info("📝 금액 미입력 상태입니다. 이 상태에서도 계약서·확인설명서 모두 바로 인쇄·다운로드할 수 있습니다.")
-            elif is_valid:
-                st.success(f"✅ {context['validation_msg']} · 확인·설명서 [{disc_meta['short_label']}] 실시간 연동 중")
-            else:
-                st.warning(f"⚠️ {context['validation_msg']} (참고용 안내 — 이 상태에서도 인쇄·다운로드 가능)")
+            st.toast(msg)
+            st.rerun()
 
-            est_lines = context["estimated_clause_lines"]
-            c_cnt = context["clause_count"]
-            mode_badge = "🎨 컬러 인쇄용" if color_mode == "color" else "🖨️ 흑백 인쇄용"
-            if context["is_annex"]:
-                st.info(
-                    f"{mode_badge} · 📄 특약 **총 {c_cnt}항 / {est_lines}줄** (한도 {MAX_INLINE_CLAUSE_COUNT}항·{MAX_INLINE_CLAUSE_LINES}줄 초과) → "
-                    f"1페이지 **`※ 상세 특약은 첨부 [별지] 특약사항(총 {c_cnt}항) 참조`** 및 2페이지 [별지] 자동 생성됨"
-                )
-            else:
-                st.caption(
-                    f"{mode_badge} · 📏 특약: **{c_cnt}항 ({est_lines}/{MAX_INLINE_CLAUSE_LINES}줄)** · 📋 연동 서식: **{disc_meta['label']} ({disc_meta['revised_date']})**"
-                )
-
-            date_tag = str(live_form.get("contract_date") or date.today()).replace("-", "")
-            color_tag = "_컬러" if color_mode == "color" else "_흑백"
-            draft_tag = "_초안" if draft_mode else ""
-            clean_type_name = meta.get("short_label", type_cfg["label"]).replace(" ", "_")
-            base_filename = f"{clean_type_name}_계약서_{date_tag}{color_tag}{draft_tag}"
-            disc_filename = f"{clean_type_name}_확인설명서_{disc_meta['code']}_{date_tag}{color_tag}"
-            bundle_filename = f"{clean_type_name}_계약서+확인설명서_합본_{date_tag}{color_tag}{draft_tag}"
-
-            printable_contract_html = render_html(context, include_print_toolbar=True)
-            printable_disc_html = render_disclosure_html(disc_context, include_print_toolbar=True)
-            printable_bundle_html = render_bundle_html(context, disc_context, include_print_toolbar=True)
-            has_user_hwpx = has_custom_hwpx_template(selected_type)
-
-            # 1행: PDF 3종 원클릭 저장 (합본 / 계약서 / 확인·설명서) — 빈 양식에서도 상시 활성화
-            pdf_cols = st.columns(3)
-            with pdf_cols[0]:
-                bundle_digest = hashlib.sha256(printable_bundle_html.encode("utf-8")).hexdigest()[:16]
-                b_pdf_bytes, b_pdf_msg = _generate_bundle_pdf_cached(bundle_digest, context, disc_context)
-                if b_pdf_bytes is not None:
-                    st.download_button(
-                        "📦 합본 PDF (계약+확인서)",
-                        data=b_pdf_bytes,
-                        file_name=f"{bundle_filename}.pdf",
-                        mime="application/pdf",
-                        use_container_width=True,
-                        type="primary",
-                        help=f"계약서 + {disc_meta['label']} 합본 A4 PDF ({b_pdf_msg})",
-                    )
-                else:
-                    st.download_button(
-                        "📦 합본 인쇄용 HTML",
-                        data=printable_bundle_html.encode("utf-8"),
-                        file_name=f"{bundle_filename}.html",
-                        mime="text/html",
-                        use_container_width=True,
-                        type="primary",
-                        help=b_pdf_msg,
-                    )
-
-            with pdf_cols[1]:
-                html_digest = hashlib.sha256(printable_contract_html.encode("utf-8")).hexdigest()[:16]
-                pdf_bytes, pdf_msg = _generate_pdf_cached(html_digest, context)
-                if pdf_bytes is not None:
-                    st.download_button(
-                        "📄 계약서 PDF",
-                        data=pdf_bytes,
-                        file_name=f"{base_filename}.pdf",
-                        mime="application/pdf",
-                        use_container_width=True,
-                        help=f"계약서만 A4 PDF 저장 ({pdf_msg})",
-                    )
-                else:
-                    st.download_button(
-                        "🖨️ 계약서 HTML",
-                        data=printable_contract_html.encode("utf-8"),
-                        file_name=f"{base_filename}_인쇄용.html",
-                        mime="text/html",
-                        use_container_width=True,
-                        help=pdf_msg,
-                    )
-
-            with pdf_cols[2]:
-                disc_digest = hashlib.sha256(printable_disc_html.encode("utf-8")).hexdigest()[:16]
-                d_pdf_bytes, d_pdf_msg = _generate_disclosure_pdf_cached(disc_digest, disc_context)
-                if d_pdf_bytes is not None:
-                    st.download_button(
-                        f"📋 확인·설명서 PDF",
-                        data=d_pdf_bytes,
-                        file_name=f"{disc_filename}.pdf",
-                        mime="application/pdf",
-                        use_container_width=True,
-                        help=f"{disc_meta['label']} ({disc_context['total_pages']}쪽) A4 PDF ({d_pdf_msg})",
-                    )
-                else:
-                    st.download_button(
-                        "📋 확인·설명서 HTML",
-                        data=printable_disc_html.encode("utf-8"),
-                        file_name=f"{disc_filename}.html",
-                        mime="text/html",
-                        use_container_width=True,
-                        help=d_pdf_msg,
-                    )
-
-            # 2행: 편집용 Word(.docx) 및 사용자 .hwpx
-            edit_cols = st.columns(2 if has_user_hwpx else 1)
-            with edit_cols[0]:
-                docx_bytes = generate_docx(context)
-                st.download_button(
-                    "📝 계약서 Word (.docx · 한글에서도 열림)",
-                    data=docx_bytes,
-                    file_name=f"{base_filename}.docx",
-                    mime="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-                    use_container_width=True,
-                )
-
-            if has_user_hwpx:
-                with edit_cols[1]:
-                    hwpx_bytes = generate_hwpx(context)
-                    st.download_button(
-                        "📘 사용자 한글 (.hwpx)",
-                        data=hwpx_bytes,
-                        file_name=f"{base_filename}.hwpx",
-                        mime="application/hwp+zip",
-                        use_container_width=True,
-                    )
-
-            hwpx_panel_title = (
-                f"📘 사용자 한글(.hwpx) 템플릿 등록됨 — {type_cfg['label']} 전용 .hwpx 활성화"
-                if has_user_hwpx
-                else "📘 사용자 한글(.hwpx) 템플릿 업로드 (선택 · 미등록 시 Word .docx 사용 권장)"
-            )
-            with st.expander(hwpx_panel_title, expanded=False):
-                st.caption(
-                    "💡 **실무 팁**: 위 **Word(.docx)** 파일은 MS Word뿐 아니라 **아래아한글에서도 바로 열리고 편집**되며, "
-                    "선택한 컬러/흑백 모드가 그대로 적용됩니다. 사무소 전용 `.hwpx` 서식이 있을 경우 여기에 업로드해 사용하세요."
-                )
-                uploaded_hwpx = st.file_uploader(
-                    f"{type_cfg['label']} 전용 .hwpx 파일 선택",
-                    type=["hwpx"],
-                    key=f"hwpx_uploader_{selected_type}",
-                )
-                u_col1, u_col2 = st.columns(2)
-                with u_col1:
-                    if st.button(
-                        "📤 사용자 .hwpx 등록",
-                        disabled=uploaded_hwpx is None,
-                        use_container_width=True,
-                        key=f"hwpx_save_btn_{selected_type}",
-                    ):
-                        if uploaded_hwpx is not None:
-                            ok_up, up_msg, found_tags = save_custom_hwpx_template(
-                                selected_type, uploaded_hwpx.getvalue()
-                            )
-                            if ok_up:
-                                st.success(up_msg)
-                                if found_tags:
-                                    st.info("인식된 치환 태그: " + ", ".join(f"`{{{{{t}}}}}`" for t in found_tags[:20]))
-                                st.rerun()
-                            else:
-                                st.error(up_msg)
-                with u_col2:
-                    if st.button(
-                        "🗑️ 등록된 .hwpx 해제",
-                        disabled=not has_user_hwpx,
-                        use_container_width=True,
-                        key=f"hwpx_reset_btn_{selected_type}",
-                    ):
-                        reset_custom_hwpx_template(selected_type)
-                        st.success("사용자 .hwpx 템플릿이 해제되었습니다.")
-                        st.rerun()
-
-                if st.checkbox("지원 치환 태그 목록 보기", key=f"show_tags_{selected_type}"):
-                    tag_md = "\n".join(f"- `{tag}` : {desc}" for tag, desc in HWPX_PLACEHOLDER_GUIDE)
-                    st.markdown(tag_md)
-
-        # 실시간 A4 미리보기 iframe (계약서 / 확인·설명서 / 합본 자동 전환 + 확대/축소 + 4방향 터치 스크롤)
+        # 바로 아래부터 A4 계약서 및 중개대상물 확인·설명서 미리보기만 시원하게 표시
         with st.container(key="preview_iframe_box"):
             if preview_doc_mode == "disclosure":
                 active_printable_html = printable_disc_html
