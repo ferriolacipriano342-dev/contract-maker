@@ -277,19 +277,118 @@ def resolve_address_to_pnu(address: str, vworld_api_key: str) -> dict[str, Any]:
         return {"ok": False, "error": f"브이월드 주소/PNU 변환 중 오류가 발생했습니다: {type(exc).__name__}: {exc}"}
 
 
+LAND_FIELD_LABELS: dict[str, str] = {
+    "pnu": "필지고유번호(PNU)",
+    "ldCodeNm": "법정동명",
+    "mnnmSlno": "지번",
+    "regstrSeCodeNm": "대장구분",
+    "lndcgrCodeNm": "지목",
+    "lndpclAr": "토지면적(㎡)",
+    "posesnSeCodeNm": "소유구분",
+    "cnrsPsnCo": "공유인수",
+    "ownshipChgDe": "소유권변동일자",
+    "ownshipChgCauseCodeNm": "소유권변동원인",
+    "ladFrtlScNm": "축척구분",
+    "lastUpdtDt": "최종기준일자",
+    "stdrYear": "기준연도",
+    "prposArea1Nm": "용도지역 1",
+    "prposArea2Nm": "용도지역 2",
+    "ladUseSittnNm": "토지이용상황",
+    "tpgrphHgCodeNm": "지형높이",
+    "tpgrphFrmCodeNm": "지형형상",
+    "roadSideCodeNm": "도로접면",
+    "pblntfPclnd": "개별공시지가(원/㎡)",
+}
+
+BUILDING_TITLE_FIELD_LABELS: dict[str, str] = {
+    "regstrGbCdNm": "대장구분",
+    "regstrKindCdNm": "대장종류",
+    "bldNm": "건물명",
+    "dongNm": "동명칭",
+    "platPlc": "대지위치(지번)",
+    "newPlatPlc": "도로명주소",
+    "mainAtchGbCdNm": "주부속구분",
+    "mainPurpsCdNm": "주용도",
+    "etcPurps": "기타용도",
+    "strctCdNm": "주구조",
+    "etcStrct": "기타구조",
+    "roofCdNm": "지붕",
+    "etcRoof": "기타지붕",
+    "platArea": "대지면적(㎡)",
+    "archArea": "건축면적(㎡)",
+    "bcRat": "건폐율(%)",
+    "totArea": "연면적(㎡)",
+    "vlRatEstmTotArea": "용적률산정연면적(㎡)",
+    "vlRat": "용적률(%)",
+    "grndFlrCnt": "지상층수",
+    "ugrndFlrCnt": "지하층수",
+    "heit": "높이(m)",
+    "hhldCnt": "세대수",
+    "fmlyCnt": "가구수",
+    "hoCnt": "호수",
+    "rideUseElvtCnt": "승용승강기수",
+    "emgenUseElvtCnt": "비상용승강기수",
+    "indrMechUtcnt": "옥내기계식주차",
+    "indrAutoUtcnt": "옥내자주식주차",
+    "oudrMechUtcnt": "옥외기계식주차",
+    "oudrAutoUtcnt": "옥외자주식주차",
+    "pmsDay": "허가일",
+    "stcnsDay": "착공일",
+    "useAprDay": "사용승인일",
+    "rserthqkDsgnApplyYn": "내진설계적용여부",
+    "rserthqkAblty": "내진능력",
+    "vltnBldYn": "위반건축물여부",
+    "crtnDay": "생성일자",
+}
+
+
+def _to_labeled_kv_rows(raw: dict[str, Any], label_map: dict[str, str]) -> list[dict[str, str]]:
+    """원본 API dict에서 의미 있는 모든 필드를 (항목명, 값) 테이블 행으로 빠짐없이 변환한다."""
+    rows: list[dict[str, str]] = []
+    seen: set[str] = set()
+    date_keys = {"pmsDay", "stcnsDay", "useAprDay", "crtnDay", "lastUpdtDt", "ownshipChgDe", "ladMvmnDe"}
+    for key, label in label_map.items():
+        if key not in raw:
+            continue
+        seen.add(key)
+        val = str(raw.get(key, "") or "").strip()
+        if not val:
+            continue
+        if key in date_keys:
+            val = _format_yyyymmdd(val)
+        elif key == "rserthqkDsgnApplyYn":
+            val = "적용(Y)" if val.upper() in ("Y", "1") else ("미적용(N)" if val.upper() in ("N", "0") else val)
+        elif key == "vltnBldYn":
+            val = "위반건축물(Y)" if val.upper() in ("Y", "1") else ("적법(N)" if val.upper() in ("N", "0") else val)
+        elif key == "pblntfPclnd" and val.isdigit():
+            val = f"{int(val):,}원"
+        rows.append({"항목": label, "내용": val})
+
+    # 매핑표에 없는 추가 API 반환값도 누락 없이 포함 (코드성/빈값만 제외)
+    skip_meta = {"rnum", "sigunguCd", "bjdongCd", "naRoadCd", "naBjdongCd", "naUgrndCd", "naMainBun", "naSubBun", "ldCode"}
+    for key, raw_val in raw.items():
+        if key in seen or key in skip_meta or key.endswith("Cd") or key.endswith("Code"):
+            continue
+        val = str(raw_val or "").strip()
+        if not val or val in ("0", "0.0", "0.00"):
+            continue
+        rows.append({"항목": key, "내용": val})
+    return rows
+
+
 def fetch_vworld_land_ledger(pnu: str, vworld_api_key: str) -> dict[str, Any]:
-    """② 브이월드 국가중점 API(토지임야목록조회)로 토지대장 정보(지목·면적·대장구분)를 조회한다."""
+    """② 브이월드 국가중점 API로 토지대장 전체(기본·토지특성·토지이동이력)를 조회한다."""
     if not pnu or len(pnu) != 19:
-        return {"ok": False, "error": "유효한 19자리 PNU가 없어 토지대장을 조회할 수 없습니다.", "data": {}}
+        return {"ok": False, "error": "유효한 19자리 PNU가 없어 토지대장을 조회할 수 없습니다.", "data": {}, "detail": {}}
     if not vworld_api_key:
-        return {"ok": False, "error": "VWORLD_API_KEY가 설정되지 않았습니다.", "data": {}}
+        return {"ok": False, "error": "VWORLD_API_KEY가 설정되지 않았습니다.", "data": {}, "detail": {}}
 
     try:
         url = "https://api.vworld.kr/ned/data/ladfrlList"
         params = {
             "pnu": pnu,
             "format": "json",
-            "numOfRows": "10",
+            "numOfRows": "20",
             "pageNo": "1",
             "key": vworld_api_key,
         }
@@ -297,16 +396,15 @@ def fetch_vworld_land_ledger(pnu: str, vworld_api_key: str) -> dict[str, Any]:
         resp.raise_for_status()
         payload = resp.json()
 
-        # 브이월드 응답 구조: {"ladfrlVOList": {"ladfrlVOList": [...]}} 또는 에러 메시지
         vo_wrap = payload.get("ladfrlVOList") or {}
         if isinstance(vo_wrap, dict) and vo_wrap.get("message") and not vo_wrap.get("ladfrlVOList"):
-            return {"ok": False, "error": f"브이월드 토지대장 조회 응답: {vo_wrap.get('message')}", "data": {}}
+            return {"ok": False, "error": f"브이월드 토지대장 조회 응답: {vo_wrap.get('message')}", "data": {}, "detail": {}}
 
         rows = vo_wrap.get("ladfrlVOList") if isinstance(vo_wrap, dict) else []
         if isinstance(rows, dict):
             rows = [rows]
         if not rows:
-            return {"ok": False, "error": "해당 PNU에 대한 토지대장 정보가 조회되지 않았습니다.", "data": {}}
+            return {"ok": False, "error": "해당 PNU에 대한 토지대장 정보가 조회되지 않았습니다.", "data": {}, "detail": {}}
 
         row = rows[0]
         land_addr = " ".join(
@@ -320,11 +418,66 @@ def fetch_vworld_land_ledger(pnu: str, vworld_api_key: str) -> dict[str, Any]:
             "대장구분": str(row.get("regstrSeCodeNm", "")).strip(),
             "기준일자": _format_yyyymmdd(row.get("lastUpdtDt", "")),
         }
-        return {"ok": True, "error": "", "data": parsed}
+
+        # 추가 세부 조회 1: 브이월드 토지특성정보 (용도지역·도로접면·지형·개별공시지가)
+        char_latest: dict[str, Any] = {}
+        try:
+            c_resp = requests.get(
+                "https://api.vworld.kr/ned/data/getLandCharacteristics",
+                params={"pnu": pnu, "format": "json", "numOfRows": "20", "pageNo": "1", "key": vworld_api_key},
+                timeout=API_TIMEOUT_SECONDS,
+            )
+            if c_resp.ok:
+                c_fields = ((c_resp.json().get("landCharacteristicss") or {}).get("field")) or []
+                if isinstance(c_fields, dict):
+                    c_fields = [c_fields]
+                if c_fields:
+                    c_fields.sort(key=lambda x: str(x.get("stdrYear", "")), reverse=True)
+                    char_latest = c_fields[0]
+                    if char_latest.get("prposArea1Nm"):
+                        parsed["용도지역"] = str(char_latest.get("prposArea1Nm", "")).strip()
+                    if char_latest.get("pblntfPclnd"):
+                        parsed["개별공시지가"] = _clean_num_str(char_latest.get("pblntfPclnd", ""))
+        except Exception:
+            pass
+
+        # 추가 세부 조회 2: 브이월드 토지이동이력 (이동일자·이동사유·면적·지목 이력 전체)
+        move_rows: list[dict[str, str]] = []
+        try:
+            m_resp = requests.get(
+                "https://api.vworld.kr/ned/data/getLandMoveAttr",
+                params={"pnu": pnu, "format": "json", "numOfRows": "50", "pageNo": "1", "key": vworld_api_key},
+                timeout=API_TIMEOUT_SECONDS,
+            )
+            if m_resp.ok:
+                m_fields = ((m_resp.json().get("landMoves") or {}).get("field")) or []
+                if isinstance(m_fields, dict):
+                    m_fields = [m_fields]
+                m_fields.sort(key=lambda x: str(x.get("ladMvmnDe", "")), reverse=True)
+                for mf in m_fields:
+                    move_rows.append(
+                        {
+                            "이동일자": _format_yyyymmdd(mf.get("ladMvmnDe", "")),
+                            "이동사유": str(mf.get("ladMvmnPrvonshCodeNm", "") or mf.get("ladMvmnPrvonshCode", "")).strip() or "-",
+                            "지목": str(mf.get("lndcgrCodeNm", "")).strip() or "-",
+                            "면적(㎡)": _clean_num_str(mf.get("lndpclAr", "")) or "-",
+                            "지번": str(mf.get("mnnmSlno", "")).strip() or "-",
+                        }
+                    )
+        except Exception:
+            pass
+
+        detail = {
+            "ledger_kv_rows": _to_labeled_kv_rows({"pnu": pnu, **row}, LAND_FIELD_LABELS),
+            "characteristics_kv_rows": _to_labeled_kv_rows(char_latest, LAND_FIELD_LABELS) if char_latest else [],
+            "move_history_rows": move_rows,
+            "raw_rows": rows,
+        }
+        return {"ok": True, "error": "", "data": parsed, "detail": detail}
     except requests.Timeout:
-        return {"ok": False, "error": "브이월드 토지대장 API 응답 시간이 초과되었습니다.", "data": {}}
+        return {"ok": False, "error": "브이월드 토지대장 API 응답 시간이 초과되었습니다.", "data": {}, "detail": {}}
     except Exception as exc:
-        return {"ok": False, "error": f"토지대장 조회 중 오류 발생: {type(exc).__name__}: {exc}", "data": {}}
+        return {"ok": False, "error": f"토지대장 조회 중 오류 발생: {type(exc).__name__}: {exc}", "data": {}, "detail": {}}
 
 
 def _parse_data_go_kr_items(resp: requests.Response) -> tuple[list[dict[str, Any]], str]:
@@ -475,9 +628,70 @@ def fetch_building_hub_ledger(
             "표제부건수": str(len(title_items)),
         }
 
-        # 2) 전유부 조회 (동/호수 입력 시 또는 집합건물 전용면적 확인)
+        # 2) 기본개요 조회 (위반건축물 여부 · 용도지역/지구/구역 포함)
+        basis_items: list[dict[str, Any]] = []
+        violation_flag = ""
+        try:
+            b_resp = requests.get(
+                "https://apis.data.go.kr/1613000/BldRgstHubService/getBrBasisOulnInfo",
+                params=base_params,
+                timeout=API_TIMEOUT_SECONDS,
+            )
+            if b_resp.ok:
+                basis_items, _ = _parse_data_go_kr_items(b_resp)
+                for bi in basis_items:
+                    v_yn = str(bi.get("vltnBldYn", "")).strip().upper()
+                    if v_yn in ("Y", "1"):
+                        violation_flag = "위반건축물"
+                        break
+                    if v_yn in ("N", "0") and not violation_flag:
+                        violation_flag = "적법(위반사항 없음)"
+        except Exception:
+            pass
+        if not violation_flag:
+            v_t = str(chosen_title.get("vltnBldYn", "")).strip().upper()
+            if v_t in ("Y", "1"):
+                violation_flag = "위반건축물"
+            elif v_t in ("N", "0"):
+                violation_flag = "적법(위반사항 없음)"
+            else:
+                violation_flag = "표기 없음 (세움터 원본 확인 권장)"
+        title_info["위반건축물여부"] = violation_flag
+
+        # 3) 층별개요 전체 조회 (getBrFlrOulnInfo)
+        floor_rows: list[dict[str, str]] = []
+        try:
+            f_params = dict(base_params)
+            f_params["numOfRows"] = "200"
+            f_resp = requests.get(
+                "https://apis.data.go.kr/1613000/BldRgstHubService/getBrFlrOulnInfo",
+                params=f_params,
+                timeout=API_TIMEOUT_SECONDS,
+            )
+            if f_resp.ok:
+                f_items, _ = _parse_data_go_kr_items(f_resp)
+                for fi in f_items:
+                    if dong.strip() and fi.get("dongNm") and not _match_unit(str(fi.get("dongNm", "")), dong):
+                        continue
+                    floor_rows.append(
+                        {
+                            "동": str(fi.get("dongNm", "")).strip() or "-",
+                            "층구분": str(fi.get("flrGbCdNm", "")).strip() or "-",
+                            "층명": str(fi.get("flrNoNm", "")).strip() or "-",
+                            "주구조": str(fi.get("strctCdNm") or fi.get("etcStrct") or "-").strip(),
+                            "주용도": str(fi.get("mainPurpsCdNm") or fi.get("etcPurps") or "-").strip(),
+                            "세부용도": str(fi.get("etcPurps", "")).strip() or "-",
+                            "면적(㎡)": _clean_num_str(fi.get("area", "")) or "-",
+                            "구분": str(fi.get("mainAtchGbCdNm", "")).strip() or "-",
+                        }
+                    )
+        except Exception:
+            pass
+
+        # 4) 전유부 조회 (동/호수 입력 시 매칭 + 전체 전유부 목록 보관)
         unit_info: dict[str, str] = {}
-        if dong.strip() or ho.strip():
+        all_expos_rows: list[dict[str, str]] = []
+        try:
             expos_url = "https://apis.data.go.kr/1613000/BldRgstHubService/getBrExposPubuseAreaInfo"
             expos_params = dict(base_params)
             expos_params["numOfRows"] = "200"
@@ -487,9 +701,9 @@ def fetch_building_hub_ledger(
                 expos_params["hoNm"] = ho.strip()
 
             e_resp = requests.get(expos_url, params=expos_params, timeout=API_TIMEOUT_SECONDS)
+            e_items: list[dict[str, Any]] = []
             if e_resp.ok:
                 e_items, _ = _parse_data_go_kr_items(e_resp)
-                # 파라미터 필터로 못 찾았으면 전체 200건에서 유연 매칭 재시도
                 if not e_items and (dong.strip() or ho.strip()):
                     fallback_params = dict(base_params)
                     fallback_params["numOfRows"] = "300"
@@ -497,39 +711,78 @@ def fetch_building_hub_ledger(
                     if e_resp2.ok:
                         e_items, _ = _parse_data_go_kr_items(e_resp2)
 
-                matched_rows = [
-                    r
-                    for r in e_items
-                    if _match_unit(str(r.get("dongNm", "")), dong) and _match_unit(str(r.get("hoNm", "")), ho)
-                ]
-                # 전유 부분 합산 (전유/공용 중 '전유' 행 우선)
-                excl_rows = [
-                    r for r in matched_rows if "전유" in str(r.get("exposPubuseGbCdNm", ""))
-                ] or matched_rows
-                if excl_rows:
-                    total_excl = 0.0
-                    for r in excl_rows:
-                        try:
-                            total_excl += float(str(r.get("area", "0")).replace(",", "") or 0)
-                        except ValueError:
-                            pass
-                    first_u = excl_rows[0]
-                    u_dong = str(first_u.get("dongNm", "")).strip() or dong.strip()
-                    u_ho = str(first_u.get("hoNm", "")).strip() or ho.strip()
-                    part_label = " ".join(p for p in (u_dong, u_ho) if p).strip()
-                    unit_info = {
-                        "동호수": part_label,
-                        "전용면적": _clean_num_str(total_excl),
-                        "전유용도": str(first_u.get("mainPurpsCdNm") or first_u.get("etcPurps") or "").strip(),
-                        "전유구조": str(first_u.get("strctCdNm") or first_u.get("etcStrct") or "").strip(),
-                        "해당층": str(first_u.get("flrNoNm", "")).strip(),
-                    }
+            if e_items:
+                for er in e_items[:150]:
+                    all_expos_rows.append(
+                        {
+                            "동": str(er.get("dongNm", "")).strip() or "-",
+                            "호": str(er.get("hoNm", "")).strip() or "-",
+                            "층": str(er.get("flrNoNm", "")).strip() or "-",
+                            "전유/공용": str(er.get("exposPubuseGbCdNm", "")).strip() or "-",
+                            "주용도": str(er.get("mainPurpsCdNm") or er.get("etcPurps") or "-").strip(),
+                            "구조": str(er.get("strctCdNm") or er.get("etcStrct") or "-").strip(),
+                            "면적(㎡)": _clean_num_str(er.get("area", "")) or "-",
+                        }
+                    )
+
+                if dong.strip() or ho.strip():
+                    matched_rows = [
+                        r
+                        for r in e_items
+                        if _match_unit(str(r.get("dongNm", "")), dong) and _match_unit(str(r.get("hoNm", "")), ho)
+                    ]
+                    excl_rows = [
+                        r for r in matched_rows if "전유" in str(r.get("exposPubuseGbCdNm", ""))
+                    ] or matched_rows
+                    if excl_rows:
+                        total_excl = 0.0
+                        for r in excl_rows:
+                            try:
+                                total_excl += float(str(r.get("area", "0")).replace(",", "") or 0)
+                            except ValueError:
+                                pass
+                        first_u = excl_rows[0]
+                        u_dong = str(first_u.get("dongNm", "")).strip() or dong.strip()
+                        u_ho = str(first_u.get("hoNm", "")).strip() or ho.strip()
+                        part_label = " ".join(p for p in (u_dong, u_ho) if p).strip()
+                        unit_info = {
+                            "동호수": part_label,
+                            "전용면적": _clean_num_str(total_excl),
+                            "전유용도": str(first_u.get("mainPurpsCdNm") or first_u.get("etcPurps") or "").strip(),
+                            "전유구조": str(first_u.get("strctCdNm") or first_u.get("etcStrct") or "").strip(),
+                            "해당층": str(first_u.get("flrNoNm", "")).strip(),
+                        }
+        except Exception:
+            pass
+
+        title_all_summary = [
+            {
+                "동명칭": str(ti.get("dongNm", "")).strip() or "-",
+                "건물명": str(ti.get("bldNm", "")).strip() or "-",
+                "주용도": str(ti.get("mainPurpsCdNm") or ti.get("etcPurps") or "-").strip(),
+                "주구조": str(ti.get("strctCdNm") or ti.get("etcStrct") or "-").strip(),
+                "연면적(㎡)": _clean_num_str(ti.get("totArea", "")) or "-",
+                "지상/지하": f"{ti.get('grndFlrCnt', '0')}/{ti.get('ugrndFlrCnt', '0')}층",
+                "사용승인일": _format_yyyymmdd(ti.get("useAprDay", "")) or "-",
+            }
+            for ti in title_items
+        ]
+
+        detail = {
+            "violation_status": violation_flag,
+            "title_kv_rows": _to_labeled_kv_rows(chosen_title, BUILDING_TITLE_FIELD_LABELS),
+            "title_all_rows": title_all_summary,
+            "basis_kv_rows": _to_labeled_kv_rows(basis_items[0], BUILDING_TITLE_FIELD_LABELS) if basis_items else [],
+            "floor_rows": floor_rows,
+            "expos_rows": all_expos_rows,
+        }
 
         return {
             "ok": True,
             "error": "",
             "title_info": title_info,
             "unit_info": unit_info,
+            "detail": detail,
         }
     except requests.Timeout:
         return {

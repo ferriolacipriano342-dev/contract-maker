@@ -8,7 +8,9 @@
 
 from __future__ import annotations
 
+import html as html_lib
 from typing import Any
+from urllib.parse import quote
 
 import streamlit as st
 
@@ -84,12 +86,12 @@ def _render_naver_realestate_section() -> None:
         new_name = st.text_input(
             "지역명",
             key="rf_naver_add_name",
-            placeholder="예: 하남 미사강변 상가",
+            placeholder="예: 남양주시 평내동",
         )
         new_url = st.text_input(
-            "네이버 부동산 URL",
+            "네이버 부동산 URL (선택 · 비워두면 지역명 검색 링크 자동 생성)",
             key="rf_naver_add_url",
-            placeholder="https://fin.land.naver.com/...",
+            placeholder="비워두면 https://fin.land.naver.com/search?q=지역명 자동 생성",
         )
         c_add, c_reset = st.columns([2.2, 1.0])
         with c_add:
@@ -98,17 +100,149 @@ def _render_naver_realestate_section() -> None:
                 u = new_url.strip()
                 if not nm:
                     st.warning("지역명을 입력해 주세요.")
-                elif not u.startswith(("http://", "https://")):
-                    st.warning("URL은 `https://` 또는 `http://`로 시작해야 합니다.")
                 else:
-                    presets.append({"name": nm, "url": u})
-                    st.session_state["rf_naver_presets"] = presets
-                    st.toast(f"✅ '{nm}' 바로가기가 추가되었습니다.")
-                    st.rerun()
+                    if not u:
+                        u = f"https://fin.land.naver.com/search?q={quote(nm)}"
+                    if not u.startswith(("http://", "https://")):
+                        st.warning("URL을 직접 입력할 때는 `https://` 또는 `http://`로 시작해야 합니다.")
+                    else:
+                        presets.append({"name": nm, "url": u})
+                        st.session_state["rf_naver_presets"] = presets
+                        st.toast(f"✅ '{nm}' 바로가기가 추가되었습니다.")
+                        st.rerun()
         with c_reset:
             if st.button("🔄 기본값", key="rf_btn_reset_naver", use_container_width=True):
                 st.session_state["rf_naver_presets"] = [dict(item) for item in DEFAULT_NAVER_PRESETS]
                 st.rerun()
+
+
+def _render_ledger_kv_html_table(kv_rows: list[dict[str, str]]) -> str:
+    """실제 공적 대장 표 느낌의 2열 쌍(항목/내용 × 2) 깔끔한 HTML 테이블을 생성한다."""
+    if not kv_rows:
+        return ""
+    trs: list[str] = []
+    for i in range(0, len(kv_rows), 2):
+        left = kv_rows[i]
+        right = kv_rows[i + 1] if i + 1 < len(kv_rows) else {"항목": "", "내용": ""}
+        lk = html_lib.escape(str(left.get("항목", "")))
+        lv = html_lib.escape(str(left.get("내용", "")))
+        rk = html_lib.escape(str(right.get("항목", "")))
+        rv = html_lib.escape(str(right.get("내용", "")))
+        trs.append(
+            f"<tr>"
+            f"<th style='width:18%;background:#F1F5F9;color:#1E293B;font-weight:700;text-align:center;padding:6px 8px;border:1px solid #CBD5E1;'>{lk}</th>"
+            f"<td style='width:32%;background:#FFFFFF;color:#0F172A;padding:6px 8px;border:1px solid #CBD5E1;'>{lv}</td>"
+            f"<th style='width:18%;background:#F1F5F9;color:#1E293B;font-weight:700;text-align:center;padding:6px 8px;border:1px solid #CBD5E1;'>{rk}</th>"
+            f"<td style='width:32%;background:#FFFFFF;color:#0F172A;padding:6px 8px;border:1px solid #CBD5E1;'>{rv}</td>"
+            f"</tr>"
+        )
+    return (
+        "<div style='overflow-x:auto;margin:4px 0 12px 0;'>"
+        "<table style='width:100%;border-collapse:collapse;font-size:0.84rem;line-height:1.4;border-top:2px solid #1E3A5F;border-bottom:2px solid #1E3A5F;'>"
+        + "".join(trs)
+        + "</table></div>"
+    )
+
+
+@st.dialog("건축물대장 · 토지대장 전체 상세보기", width="large")
+def _open_ledger_detail_dialog(last_res: dict[str, Any]) -> None:
+    """건축물대장(표제부·층별개요·전유부·위반건축물) 및 토지대장(기본·특성·이동이력) 전체 모달 팝업."""
+    pnu_info = last_res.get("pnu_info") or {}
+    land_res = last_res.get("land_res") or {}
+    bldg_res = last_res.get("building_res") or {}
+
+    # 상단 공식 원본·지적도 바로가기 버튼 2종 나란히 배치
+    link_c1, link_c2 = st.columns(2)
+    with link_c1:
+        st.link_button(
+            "🗺️ 토지이음 (지적도·토지이용계획 원본)",
+            "https://www.eum.go.kr/",
+            use_container_width=True,
+        )
+    with link_c2:
+        st.link_button(
+            "🏛️ 세움터 (공식 건축물대장 원본)",
+            "https://www.eais.go.kr/",
+            use_container_width=True,
+        )
+
+    st.caption(
+        f"📍 **조회 필지:** {pnu_info.get('parcel_addr', '')}"
+        + (f" ({pnu_info.get('road_addr', '')})" if pnu_info.get("road_addr") else "")
+        + f" · **PNU:** `{pnu_info.get('pnu', '')}`"
+    )
+
+    tab_bldg, tab_land = st.tabs(["🏢 건축물대장 전체", "🌱 토지대장 전체"])
+
+    # ---------------- 탭 1: 건축물대장 전체 ----------------
+    with tab_bldg:
+        if not bldg_res.get("ok"):
+            st.info(f"ℹ️ {bldg_res.get('error') or '조회된 건축물대장 정보가 없습니다.'}")
+        else:
+            b_detail = bldg_res.get("detail") or {}
+            viol = b_detail.get("violation_status") or (bldg_res.get("title_info") or {}).get("위반건축물여부", "")
+            if "위반건축물" in str(viol):
+                st.error(f"🚨 **위반건축물 여부:** {viol} — 반드시 세움터 원본에서 위반 내역을 확인하세요!")
+            elif viol:
+                st.success(f"✅ **위반건축물 여부:** {viol}")
+
+            st.markdown("#### 1) 표제부 전체 세부 항목")
+            title_kv = b_detail.get("title_kv_rows") or []
+            if title_kv:
+                st.markdown(_render_ledger_kv_html_table(title_kv), unsafe_allow_html=True)
+            else:
+                st.info("표제부 세부 항목이 없습니다.")
+
+            title_all = b_detail.get("title_all_rows") or []
+            if len(title_all) > 1:
+                st.markdown(f"#### 2) 동별 표제부 목록 (총 {len(title_all)}건)")
+                st.dataframe(title_all, use_container_width=True, hide_index=True)
+
+            basis_kv = b_detail.get("basis_kv_rows") or []
+            if basis_kv:
+                with st.expander("📋 기본개요 추가 항목 (용도지역·구역·대장관리번호 등)", expanded=False):
+                    st.markdown(_render_ledger_kv_html_table(basis_kv), unsafe_allow_html=True)
+
+            floor_rows = b_detail.get("floor_rows") or []
+            st.markdown(f"#### 3) 층별개요 전체 ({len(floor_rows)}건)")
+            if floor_rows:
+                st.dataframe(floor_rows, use_container_width=True, hide_index=True)
+            else:
+                st.caption("조회된 층별개요 데이터가 없습니다.")
+
+            expos_rows = b_detail.get("expos_rows") or []
+            st.markdown(f"#### 4) 전유부 · 공용면적 전체 ({len(expos_rows)}건)")
+            if expos_rows:
+                st.dataframe(expos_rows, use_container_width=True, hide_index=True)
+            else:
+                st.caption("일반건축물이거나 조회된 전유부 데이터가 없습니다(집합건물은 동·호수 입력 시 정밀 조회됩니다).")
+
+    # ---------------- 탭 2: 토지대장 전체 ----------------
+    with tab_land:
+        if not land_res.get("ok"):
+            st.info(f"ℹ️ {land_res.get('error') or '조회된 토지대장 정보가 없습니다.'}")
+        else:
+            l_detail = land_res.get("detail") or {}
+            st.markdown("#### 1) 토지(임야)대장 기본·소유 전체 항목")
+            land_kv = l_detail.get("ledger_kv_rows") or []
+            if land_kv:
+                st.markdown(_render_ledger_kv_html_table(land_kv), unsafe_allow_html=True)
+            else:
+                st.info("토지대장 세부 항목이 없습니다.")
+
+            char_kv = l_detail.get("characteristics_kv_rows") or []
+            st.markdown("#### 2) 토지특성정보 (용도지역·지형·도로접면·개별공시지가)")
+            if char_kv:
+                st.markdown(_render_ledger_kv_html_table(char_kv), unsafe_allow_html=True)
+            else:
+                st.caption("조회된 토지특성정보가 없습니다.")
+
+            move_rows = l_detail.get("move_history_rows") or []
+            st.markdown(f"#### 3) 토지이동이력 전체 ({len(move_rows)}건)")
+            if move_rows:
+                st.dataframe(move_rows, use_container_width=True, hide_index=True)
+            else:
+                st.caption("조회된 토지이동이력이 없습니다.")
 
 
 def _render_public_ledger_section() -> None:
@@ -222,8 +356,15 @@ def _render_public_ledger_section() -> None:
             elif bldg_res.get("error"):
                 st.info(f"ℹ️ 건축물대장 안내: {bldg_res['error']}")
 
-            # 계약서 부동산 표시에 적용 버튼
+            # 전체 화면 상세보기 팝업 + 계약서 부동산 표시에 적용 버튼
             if land_data or title_info:
+                if st.button(
+                    "📄 전체 화면으로 상세보기",
+                    key="rf_btn_open_ledger_dialog",
+                    use_container_width=True,
+                ):
+                    _open_ledger_detail_dialog(last_res)
+
                 if st.button(
                     "✅ 계약서 부동산 표시에 적용",
                     key="rf_btn_apply_ledger",
@@ -244,6 +385,10 @@ def _render_public_ledger_section() -> None:
                         mapped["land_category"] = land_data["지목"]
                     if land_data.get("토지면적") or title_info.get("대지면적"):
                         mapped["land_area"] = land_data.get("토지면적") or title_info.get("대지면적", "")
+                    if land_data.get("용도지역"):
+                        mapped["land_zoning"] = land_data["용도지역"]
+                    if land_data.get("개별공시지가"):
+                        mapped["disc_official_land_price"] = land_data["개별공시지가"]
                     if unit_info.get("전유구조") or title_info.get("주구조"):
                         mapped["building_structure"] = unit_info.get("전유구조") or title_info.get("주구조", "")
                     if unit_info.get("전유용도") or title_info.get("주용도"):
