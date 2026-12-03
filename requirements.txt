@@ -9,3 +9,5 @@ google-genai>=1.0.0
 Pillow>=10.0.0
 python-hwpx>=7.0.0
 weasyprint>=60.0
+requests>=2.31.0
+pypdf>=4.0.0

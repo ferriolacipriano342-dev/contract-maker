@@ -17,6 +17,7 @@ from typing import Any
 import streamlit as st
 import streamlit.components.v1 as components
 
+from modules import dashboard_tools
 from utils.ai_extractor import (
     delete_gemini_api_key_from_secrets,
     extract_contract_fields_from_documents,
@@ -3841,6 +3842,8 @@ def main() -> None:
                 p1_role=p1_role,
                 p2_role=p2_role,
             )
+
+        dashboard_tools.render_dashboard_tools()
 
         # ① 대상 부동산 / 토지 / 농지 / 아파트 / 상가 / 시설 / 점포의 표시
         sec1_label_map = {
