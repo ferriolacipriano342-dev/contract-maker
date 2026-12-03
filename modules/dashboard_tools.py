@@ -278,10 +278,8 @@ def _render_public_ledger_section() -> None:
         if st.button("🔍 조회하기", key="rf_btn_query_ledger", use_container_width=True, type="primary"):
             if not addr_input.strip():
                 st.warning("조회할 주소를 먼저 입력해 주세요.")
-            elif not vworld_key:
-                st.warning("`VWORLD_API_KEY`가 설정되지 않아 주소→PNU 변환을 진행할 수 없습니다.")
             else:
-                with st.spinner("🌐 브이월드 PNU·토지대장 및 건축HUB 건축물대장을 조회하는 중..."):
+                with st.spinner("🌐 주소→PNU 변환 및 토지·건축물대장을 조회하는 중..."):
                     res = query_public_ledgers(
                         address=addr_input.strip(),
                         vworld_api_key=vworld_key,
@@ -299,10 +297,20 @@ def _render_public_ledger_section() -> None:
 
             if not pnu_info.get("ok"):
                 st.warning(f"⚠️ {last_res.get('error') or pnu_info.get('error') or '조회 결과가 없습니다.'}")
+                q1, q2 = st.columns(2)
+                with q1:
+                    st.link_button("🗺️ 토지이음 바로가기", "https://www.eum.go.kr/", use_container_width=True)
+                with q2:
+                    st.link_button("🏛️ 세움터 바로가기", "https://www.eais.go.kr/", use_container_width=True)
                 return
 
+            pnu_src_tag = (
+                "자체 법정동코드 변환 (클라우드 우회)"
+                if pnu_info.get("source") == "offline_bjdong"
+                else "브이월드 PNU 변환"
+            )
             st.success(
-                f"✅ **PNU 변환 완료:** `{pnu_info.get('pnu', '')}`  \n"
+                f"✅ **{pnu_src_tag} 완료:** `{pnu_info.get('pnu', '')}`  \n"
                 f"지번: {pnu_info.get('parcel_addr', '')}"
                 + (f" / 도로명: {pnu_info.get('road_addr', '')}" if pnu_info.get("road_addr") else "")
             )
@@ -323,6 +331,12 @@ def _render_public_ledger_section() -> None:
                 )
             elif land_res.get("error"):
                 st.info(f"ℹ️ 토지대장 안내: {land_res['error']}")
+                if land_res.get("vworld_blocked"):
+                    q1, q2 = st.columns(2)
+                    with q1:
+                        st.link_button("🗺️ 토지이음 (토지대장·지적도)", "https://www.eum.go.kr/", use_container_width=True)
+                    with q2:
+                        st.link_button("🏛️ 세움터 (건축물대장 원본)", "https://www.eais.go.kr/", use_container_width=True)
 
             # 건축물대장 결과 카드/표
             title_info = bldg_res.get("title_info") or {}

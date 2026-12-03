@@ -6,18 +6,21 @@
 
 from __future__ import annotations
 
+import gzip
 import io
 import os
 import re
 import time
 import tomllib
 import xml.etree.ElementTree as ET
+from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
 import requests
 
 BASE_DIR = Path(__file__).resolve().parent.parent
+BJDONG_TABLE_PATH = Path(__file__).resolve().parent / "bjdong_codes.tsv.gz"
 SECRETS_TOML_PATH = BASE_DIR / ".streamlit" / "secrets.toml"
 API_TIMEOUT_SECONDS = 12
 RETRYABLE_HTTP_STATUS = {429, 500, 502, 503, 504}
@@ -67,8 +70,13 @@ def _http_get_with_retry(
 
 
 def _friendly_http_error(service_label: str, exc: Exception) -> str:
-    """HTTP 503 등 공공기관 서버 일시 장애를 키 노출 없이 이해하기 쉬운 한글 안내로 변환한다."""
+    """HTTP 503·해외 IP 차단(RemoteDisconnected) 등 공공기관 서버 장애를 키 노출 없이 한글 안내로 변환한다."""
     raw = _sanitize_error_text(exc)
+    if _is_remote_blocked_error(exc):
+        return (
+            f"{service_label} 서버가 해외 클라우드 IP(Streamlit Cloud) 접속을 제한하여 연결이 종료되었습니다. "
+            "데스크탑 PC에서 조회하시거나 아래 '토지이음·세움터 바로가기'를 이용해 주세요."
+        )
     if isinstance(exc, requests.HTTPError) and exc.response is not None:
         code = exc.response.status_code
         if code in (502, 503, 504):
@@ -84,6 +92,153 @@ def _friendly_http_error(service_label: str, exc: Exception) -> str:
     if isinstance(exc, requests.Timeout):
         return f"{service_label} 서버 응답 시간이 초과되었습니다. 잠시 후 다시 시도해 주세요."
     return f"{service_label} 조회 중 오류 발생: {type(exc).__name__}: {raw}"
+
+
+def _is_remote_blocked_error(exc: Exception) -> bool:
+    """브이월드 등 국내 기관 방화벽이 해외 클라우드 IP 연결을 즉시 끊는 오류인지 판별한다."""
+    txt = f"{type(exc).__name__}: {exc}".lower()
+    return any(
+        k in txt
+        for k in (
+            "remotedisconnected",
+            "connection aborted",
+            "connection reset",
+            "closed connection without response",
+            "connectionrefused",
+        )
+    )
+
+
+_SIDO_ALIASES: dict[str, str] = {
+    "서울": "서울특별시",
+    "서울시": "서울특별시",
+    "부산": "부산광역시",
+    "부산시": "부산광역시",
+    "대구": "대구광역시",
+    "대구시": "대구광역시",
+    "인천": "인천광역시",
+    "인천시": "인천광역시",
+    "대전": "대전광역시",
+    "대전시": "대전광역시",
+    "울산": "울산광역시",
+    "울산시": "울산광역시",
+    "세종": "세종특별자치시",
+    "세종시": "세종특별자치시",
+    "경기": "경기도",
+    "강원": "강원도",
+    "강원특별자치도": "강원도",
+    "충북": "충청북도",
+    "충남": "충청남도",
+    "전북": "전라북도",
+    "전북특별자치도": "전라북도",
+    "전남": "전라남도",
+    "경북": "경상북도",
+    "경남": "경상남도",
+    "제주": "제주특별자치도",
+    "제주도": "제주특별자치도",
+}
+
+
+@lru_cache(maxsize=1)
+def _load_bjdong_index() -> tuple[dict[str, str], list[tuple[str, str]]]:
+    """내장 대한민국 법정동코드표(modules/bjdong_codes.tsv.gz)를 메모리에 1회 로드한다."""
+    exact_map: dict[str, str] = {}
+    all_rows: list[tuple[str, str]] = []
+    if not BJDONG_TABLE_PATH.exists():
+        return exact_map, all_rows
+    try:
+        with gzip.open(BJDONG_TABLE_PATH, "rt", encoding="utf-8") as f:
+            for ln in f:
+                parts = ln.strip().split("\t")
+                if len(parts) >= 2 and len(parts[0]) == 10:
+                    code, name = parts[0], parts[1]
+                    exact_map[name] = code
+                    all_rows.append((name, code))
+    except Exception:
+        pass
+    return exact_map, all_rows
+
+
+def _normalize_korean_region_prefix(region_text: str) -> str:
+    tokens = [t for t in re.split(r"\s+", region_text.strip()) if t]
+    if not tokens:
+        return ""
+    first = tokens[0]
+    if first in _SIDO_ALIASES:
+        tokens[0] = _SIDO_ALIASES[first]
+    elif first in ("광주", "광주시") and len(tokens) >= 2 and tokens[1].endswith("구"):
+        tokens[0] = "광주광역시"
+    return " ".join(tokens)
+
+
+def resolve_address_offline_pnu(address: str) -> dict[str, Any]:
+    """브이월드 해외 IP 차단 시 내장 대한민국 법정동코드표로 지번 주소를 19자리 PNU로 자체 변환한다."""
+    query = re.sub(r"\s+", " ", str(address or "").strip())
+    # 지번 앞의 '번지' 제거 및 뒤쪽 동/호수 제외
+    m = re.match(r"^(.+?)\s+(산\s*\d+(?:\s*-\s*\d+)?|\d+(?:\s*-\s*\d+)?)(?:번지)?(?:\s+.*)?$", query)
+    if not m:
+        return {
+            "ok": False,
+            "error": (
+                "자체 법정동코드 변환은 지번 주소(예: 경기도 양평군 양서면 목왕리 203-4) 형식이 필요합니다. "
+                "도로명 주소 대신 동·리+번지로 입력해 주세요."
+            ),
+        }
+
+    raw_region = m.group(1).strip()
+    raw_jibun = m.group(2).strip()
+    norm_region = _normalize_korean_region_prefix(raw_region)
+
+    exact_map, all_rows = _load_bjdong_index()
+    if not exact_map:
+        return {"ok": False, "error": "내장 법정동코드표를 불러오지 못했습니다."}
+
+    matched_name = ""
+    matched_code = exact_map.get(norm_region, "")
+
+    # 정확 일치 실패 시 끝부분 일치(시·도 생략 입력 예: '양평군 양서면 목왕리', '남양주시 다산동') 탐색
+    if not matched_code:
+        norm_tokens = norm_region.split()
+        candidates: list[tuple[str, str]] = []
+        for full_name, code in all_rows:
+            if full_name.endswith(" " + norm_region) or full_name == norm_region:
+                candidates.append((full_name, code))
+            elif len(norm_tokens) >= 2 and all(tok in full_name for tok in norm_tokens):
+                # 마지막 토큰(동/리/가)이 행정구역 끝과 일치하는 경우 우선
+                if full_name.endswith(norm_tokens[-1]):
+                    candidates.append((full_name, code))
+        # 말단 법정동(00으로 끝나지 않거나 가장 구체적인 이름) 우선 선택
+        if candidates:
+            candidates.sort(key=lambda pair: (pair[1].endswith("00000"), len(pair[0])), reverse=False)
+            matched_name, matched_code = candidates[0]
+    else:
+        matched_name = norm_region
+
+    if not matched_code or len(matched_code) != 10:
+        return {
+            "ok": False,
+            "error": (
+                f"입력하신 주소('{raw_region}')의 법정동코드를 찾지 못했습니다. "
+                "시·군·구와 동/리, 번지(예: 경기도 남양주시 다산동 6048)로 입력해 주세요."
+            ),
+        }
+
+    land_gb, bun, ji = _extract_bun_ji(raw_jibun)
+    pnu = f"{matched_code}{land_gb}{bun}{ji}"
+    parts = _parse_pnu_components(pnu)
+    if not parts:
+        return {"ok": False, "error": "지번 숫자를 19자리 PNU로 변환하지 못했습니다."}
+
+    clean_jibun = re.sub(r"\s+", " ", raw_jibun)
+    return {
+        "ok": True,
+        "error": "",
+        "source": "offline_bjdong",
+        "vworld_blocked": True,
+        "parcel_addr": f"{matched_name} {clean_jibun}",
+        "road_addr": "",
+        **parts,
+    }
 
 
 def get_secret_key(key_name: str, secrets_obj: Any = None) -> str:
@@ -273,9 +428,12 @@ def resolve_address_to_pnu(address: str, vworld_api_key: str) -> dict[str, Any]:
     if not query:
         return {"ok": False, "error": "조회할 주소를 입력해 주세요."}
     if not vworld_api_key:
+        offline = resolve_address_offline_pnu(query)
+        if offline.get("ok"):
+            return offline
         return {
             "ok": False,
-            "error": "VWORLD_API_KEY가 등록되지 않았습니다. Streamlit Secrets에 브이월드 인증키를 등록해 주세요.",
+            "error": "VWORLD_API_KEY가 등록되지 않았습니다. Streamlit Secrets에 브이월드 인증키를 등록하거나 지번 주소로 입력해 주세요.",
         }
 
     try:
@@ -295,7 +453,6 @@ def resolve_address_to_pnu(address: str, vworld_api_key: str) -> dict[str, Any]:
             if len(cand_id) == 19:
                 pnu = cand_id
                 break
-            # 도로명 검색으로 좌표만 얻은 경우 역지오코딩으로 정확한 지번 PNU 확보
             pt = item.get("point") or {}
             if pt.get("x") and pt.get("y"):
                 rev = _vworld_reverse_parcel(str(pt["x"]), str(pt["y"]), vworld_api_key)
@@ -321,6 +478,10 @@ def resolve_address_to_pnu(address: str, vworld_api_key: str) -> dict[str, Any]:
 
         parts = _parse_pnu_components(pnu)
         if not parts:
+            offline = resolve_address_offline_pnu(query)
+            if offline.get("ok"):
+                offline["vworld_blocked"] = False
+                return offline
             return {
                 "ok": False,
                 "error": (
@@ -332,13 +493,28 @@ def resolve_address_to_pnu(address: str, vworld_api_key: str) -> dict[str, Any]:
         return {
             "ok": True,
             "error": "",
+            "source": "vworld",
+            "vworld_blocked": False,
             "parcel_addr": parcel_addr or query,
             "road_addr": road_addr,
             **parts,
         }
-    except requests.Timeout:
-        return {"ok": False, "error": "브이월드 주소 변환 서버 응답이 지연되고 있습니다. 잠시 후 다시 시도해 주세요."}
     except Exception as exc:
+        # 해외 클라우드 IP 차단(RemoteDisconnected) 또는 브이월드 장애 시 자체 법정동코드표로 즉시 우회
+        offline = resolve_address_offline_pnu(query)
+        if offline.get("ok"):
+            offline["vworld_blocked"] = _is_remote_blocked_error(exc) or True
+            return offline
+        if _is_remote_blocked_error(exc):
+            return {
+                "ok": False,
+                "vworld_blocked": True,
+                "error": (
+                    "브이월드 주소 검색 서버가 해외 클라우드 IP(Streamlit Cloud) 접속을 제한하고 있습니다. "
+                    "스마트폰에서는 도로명 대신 지번 주소(예: 경기도 양평군 양서면 목왕리 203-4)로 입력하시면 "
+                    "자체 법정동코드로 건축물대장을 바로 조회할 수 있습니다."
+                ),
+            }
         return {"ok": False, "error": _friendly_http_error("브이월드 주소/PNU 변환", exc)}
 
 
@@ -886,7 +1062,20 @@ def query_public_ledgers(
             "error": pnu_res.get("error", "주소 변환 실패"),
         }
 
-    land_res = fetch_vworld_land_ledger(pnu_res["pnu"], vworld_api_key)
+    if pnu_res.get("vworld_blocked"):
+        land_res = {
+            "ok": False,
+            "vworld_blocked": True,
+            "error": (
+                "브이월드 토지대장 API는 해외 클라우드 IP(Streamlit Cloud) 접속이 제한되어 있습니다. "
+                "아래 '토지이음 바로가기'에서 지적도·토지대장을 바로 확인하시거나 데스크탑 PC에서 조회해 주세요."
+            ),
+            "data": {},
+            "detail": {},
+        }
+    else:
+        land_res = fetch_vworld_land_ledger(pnu_res["pnu"], vworld_api_key)
+
     bldg_res = fetch_building_hub_ledger(
         sigungu_cd=pnu_res["sigungu_cd"],
         bjdong_cd=pnu_res["bjdong_cd"],
