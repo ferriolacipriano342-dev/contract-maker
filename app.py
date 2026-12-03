@@ -3886,6 +3886,9 @@ def main() -> None:
 
     # ==================== 초슬림 1줄 컨트롤 바 ====================
     # [+ 새 계약서] + 계약 유형 선택 + [예시] [초기화] + 보기 모드 전환 (좌우 분할 / 입력 집중 / 문서 전체 보기)
+    def _set_view_mode(target_mode: str) -> None:
+        st.session_state["rf_view_mode"] = target_mode
+
     active_view_mode = st.session_state.get("rf_view_mode", "split")
     if active_view_mode not in ("split", "input", "preview"):
         active_view_mode = "split"
@@ -3921,35 +3924,35 @@ def main() -> None:
                 reset_form_to_empty()
                 st.rerun()
         with c_v_split:
-            if st.button(
+            st.button(
                 "🖥️ 좌우 분할",
                 key="btn_vm_split",
                 type="primary" if active_view_mode == "split" else "secondary",
                 use_container_width=True,
+                on_click=_set_view_mode,
+                args=("split",),
                 help="PC 기본 보기: 좌측 입력 45% + 우측 A4 미리보기 55%",
-            ):
-                st.session_state["rf_view_mode"] = "split"
-                st.rerun()
+            )
         with c_v_in:
-            if st.button(
+            st.button(
                 "✏️ 입력 집중",
                 key="btn_vm_input",
                 type="primary" if active_view_mode == "input" else "secondary",
                 use_container_width=True,
+                on_click=_set_view_mode,
+                args=("input",),
                 help="입력 폼만 100% 폭으로 넓게 보기 (모바일/빠른 입력 추천)",
-            ):
-                st.session_state["rf_view_mode"] = "input"
-                st.rerun()
+            )
         with c_v_pre:
-            if st.button(
+            st.button(
                 "📄 문서 전체 보기",
                 key="btn_vm_preview",
                 type="primary" if active_view_mode == "preview" else "secondary",
                 use_container_width=True,
+                on_click=_set_view_mode,
+                args=("preview",),
                 help="A4 계약서·확인설명서만 100% 크게 보기 (고객 상담·모바일 확인 추천)",
-            ):
-                st.session_state["rf_view_mode"] = "preview"
-                st.rerun()
+            )
 
     inject_view_mode_css(active_view_mode)
 
@@ -4711,14 +4714,27 @@ def main() -> None:
                     "disclosure": "확인·설명서",
                     "bundle": "합본",
                 }
+                if "preview_doc_mode" not in st.session_state:
+                    saved_doc_mode = st.session_state.get("_saved_preview_doc_mode", "contract")
+                    st.session_state["preview_doc_mode"] = (
+                        saved_doc_mode if saved_doc_mode in doc_mode_opts else "contract"
+                    )
+
+                def _persist_preview_doc_mode() -> None:
+                    cur_m = st.session_state.get("preview_doc_mode", "contract")
+                    if cur_m in doc_mode_opts:
+                        st.session_state["_saved_preview_doc_mode"] = cur_m
+
                 preview_doc_mode = st.radio(
                     "미리보기 문서 선택",
                     options=doc_mode_opts,
                     format_func=lambda k: doc_mode_labels[k],
                     horizontal=True,
                     key="preview_doc_mode",
+                    on_change=_persist_preview_doc_mode,
                     label_visibility="collapsed",
                 )
+                st.session_state["_saved_preview_doc_mode"] = preview_doc_mode
             with pt_meta:
                 st.markdown(
                     f'<div class="preview-doc-id-mini">{current_cid} · {status_short}</div>',
