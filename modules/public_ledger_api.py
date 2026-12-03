@@ -9,6 +9,7 @@ from __future__ import annotations
 import io
 import os
 import re
+import time
 import tomllib
 import xml.etree.ElementTree as ET
 from pathlib import Path
@@ -19,6 +20,70 @@ import requests
 BASE_DIR = Path(__file__).resolve().parent.parent
 SECRETS_TOML_PATH = BASE_DIR / ".streamlit" / "secrets.toml"
 API_TIMEOUT_SECONDS = 12
+RETRYABLE_HTTP_STATUS = {429, 500, 502, 503, 504}
+DEFAULT_HTTP_HEADERS = {
+    "User-Agent": "Mozilla/5.0 (compatible; RealtyFlow/1.0)",
+    "Accept": "application/json, application/xml;q=0.9, */*;q=0.8",
+}
+
+
+def _sanitize_error_text(text: Any) -> str:
+    """에러 메시지/URL에 포함된 serviceKey, key 등 인증키 문자열을 화면 노출 전에 마스킹한다."""
+    s = str(text or "")
+    s = re.sub(r"(?i)(serviceKey|api_?key|key)=([^&\s'\"<>]+)", r"\1=***", s)
+    return s
+
+
+def _http_get_with_retry(
+    url: str,
+    params: dict[str, Any],
+    timeout: int = API_TIMEOUT_SECONDS,
+    max_attempts: int = 3,
+    retry_delay: float = 1.0,
+) -> requests.Response:
+    """일시적 502/503/504/429 또는 연결 지연 시 자동으로 최대 3회 재시도한다."""
+    last_exc: Exception | None = None
+    for attempt in range(1, max_attempts + 1):
+        try:
+            resp = requests.get(
+                url,
+                params=params,
+                headers=DEFAULT_HTTP_HEADERS,
+                timeout=timeout,
+            )
+            if resp.status_code in RETRYABLE_HTTP_STATUS and attempt < max_attempts:
+                time.sleep(retry_delay * attempt)
+                continue
+            return resp
+        except (requests.Timeout, requests.ConnectionError) as exc:
+            last_exc = exc
+            if attempt < max_attempts:
+                time.sleep(retry_delay * attempt)
+                continue
+            raise
+    if last_exc is not None:
+        raise last_exc
+    raise RuntimeError("API 요청 재시도 실패")
+
+
+def _friendly_http_error(service_label: str, exc: Exception) -> str:
+    """HTTP 503 등 공공기관 서버 일시 장애를 키 노출 없이 이해하기 쉬운 한글 안내로 변환한다."""
+    raw = _sanitize_error_text(exc)
+    if isinstance(exc, requests.HTTPError) and exc.response is not None:
+        code = exc.response.status_code
+        if code in (502, 503, 504):
+            return (
+                f"{service_label} 서버가 일시적으로 혼잡하거나 점검 중입니다(HTTP {code}). "
+                "잠시 후 다시 [조회하기]를 눌러 주세요."
+            )
+        if code in (401, 403):
+            return f"{service_label} 인증키 권한 오류(HTTP {code})입니다. API 키 등록 상태를 확인해 주세요."
+        if code == 429:
+            return f"{service_label} 일시적 호출 한도 초과(HTTP 429)입니다. 잠시 후 다시 시도해 주세요."
+        return f"{service_label} 응답 오류(HTTP {code}): {raw}"
+    if isinstance(exc, requests.Timeout):
+        return f"{service_label} 서버 응답 시간이 초과되었습니다. 잠시 후 다시 시도해 주세요."
+    return f"{service_label} 조회 중 오류 발생: {type(exc).__name__}: {raw}"
 
 
 def get_secret_key(key_name: str, secrets_obj: Any = None) -> str:
@@ -122,7 +187,7 @@ def _vworld_search_address(address: str, api_key: str, category: str) -> dict[st
         "errorformat": "json",
         "key": api_key,
     }
-    resp = requests.get(url, params=params, timeout=API_TIMEOUT_SECONDS)
+    resp = _http_get_with_retry(url, params=params, timeout=API_TIMEOUT_SECONDS, max_attempts=2)
     resp.raise_for_status()
     data = resp.json()
     res = data.get("response") or {}
@@ -149,7 +214,7 @@ def _vworld_geocode_coord(address: str, api_key: str, addr_type: str) -> tuple[s
         "type": addr_type,
         "key": api_key,
     }
-    resp = requests.get(url, params=params, timeout=API_TIMEOUT_SECONDS)
+    resp = _http_get_with_retry(url, params=params, timeout=API_TIMEOUT_SECONDS, max_attempts=2)
     resp.raise_for_status()
     data = resp.json()
     res = data.get("response") or {}
@@ -179,7 +244,7 @@ def _vworld_reverse_parcel(x: str, y: str, api_key: str) -> dict[str, Any] | Non
         "simple": "false",
         "key": api_key,
     }
-    resp = requests.get(url, params=params, timeout=API_TIMEOUT_SECONDS)
+    resp = _http_get_with_retry(url, params=params, timeout=API_TIMEOUT_SECONDS, max_attempts=2)
     resp.raise_for_status()
     data = resp.json()
     res = data.get("response") or {}
@@ -274,7 +339,7 @@ def resolve_address_to_pnu(address: str, vworld_api_key: str) -> dict[str, Any]:
     except requests.Timeout:
         return {"ok": False, "error": "브이월드 주소 변환 서버 응답이 지연되고 있습니다. 잠시 후 다시 시도해 주세요."}
     except Exception as exc:
-        return {"ok": False, "error": f"브이월드 주소/PNU 변환 중 오류가 발생했습니다: {type(exc).__name__}: {exc}"}
+        return {"ok": False, "error": _friendly_http_error("브이월드 주소/PNU 변환", exc)}
 
 
 LAND_FIELD_LABELS: dict[str, str] = {
@@ -392,7 +457,7 @@ def fetch_vworld_land_ledger(pnu: str, vworld_api_key: str) -> dict[str, Any]:
             "pageNo": "1",
             "key": vworld_api_key,
         }
-        resp = requests.get(url, params=params, timeout=API_TIMEOUT_SECONDS)
+        resp = _http_get_with_retry(url, params=params, timeout=API_TIMEOUT_SECONDS, max_attempts=3)
         resp.raise_for_status()
         payload = resp.json()
 
@@ -477,7 +542,7 @@ def fetch_vworld_land_ledger(pnu: str, vworld_api_key: str) -> dict[str, Any]:
     except requests.Timeout:
         return {"ok": False, "error": "브이월드 토지대장 API 응답 시간이 초과되었습니다.", "data": {}, "detail": {}}
     except Exception as exc:
-        return {"ok": False, "error": f"토지대장 조회 중 오류 발생: {type(exc).__name__}: {exc}", "data": {}, "detail": {}}
+        return {"ok": False, "error": _friendly_http_error("브이월드 토지대장", exc), "data": {}, "detail": {}}
 
 
 def _parse_data_go_kr_items(resp: requests.Response) -> tuple[list[dict[str, Any]], str]:
@@ -578,9 +643,9 @@ def fetch_building_hub_ledger(
     }
 
     try:
-        # 1) 표제부 조회
+        # 1) 표제부 조회 (502/503/504 일시 장애 시 자동 3회 재시도)
         title_url = "https://apis.data.go.kr/1613000/BldRgstHubService/getBrTitleInfo"
-        t_resp = requests.get(title_url, params=base_params, timeout=API_TIMEOUT_SECONDS)
+        t_resp = _http_get_with_retry(title_url, params=base_params, timeout=API_TIMEOUT_SECONDS, max_attempts=3)
         t_resp.raise_for_status()
         title_items, t_err = _parse_data_go_kr_items(t_resp)
         if t_err:
@@ -632,10 +697,11 @@ def fetch_building_hub_ledger(
         basis_items: list[dict[str, Any]] = []
         violation_flag = ""
         try:
-            b_resp = requests.get(
+            b_resp = _http_get_with_retry(
                 "https://apis.data.go.kr/1613000/BldRgstHubService/getBrBasisOulnInfo",
                 params=base_params,
                 timeout=API_TIMEOUT_SECONDS,
+                max_attempts=2,
             )
             if b_resp.ok:
                 basis_items, _ = _parse_data_go_kr_items(b_resp)
@@ -663,10 +729,11 @@ def fetch_building_hub_ledger(
         try:
             f_params = dict(base_params)
             f_params["numOfRows"] = "200"
-            f_resp = requests.get(
+            f_resp = _http_get_with_retry(
                 "https://apis.data.go.kr/1613000/BldRgstHubService/getBrFlrOulnInfo",
                 params=f_params,
                 timeout=API_TIMEOUT_SECONDS,
+                max_attempts=2,
             )
             if f_resp.ok:
                 f_items, _ = _parse_data_go_kr_items(f_resp)
@@ -700,7 +767,7 @@ def fetch_building_hub_ledger(
             if ho.strip():
                 expos_params["hoNm"] = ho.strip()
 
-            e_resp = requests.get(expos_url, params=expos_params, timeout=API_TIMEOUT_SECONDS)
+            e_resp = _http_get_with_retry(expos_url, params=expos_params, timeout=API_TIMEOUT_SECONDS, max_attempts=2)
             e_items: list[dict[str, Any]] = []
             if e_resp.ok:
                 e_items, _ = _parse_data_go_kr_items(e_resp)
@@ -794,9 +861,10 @@ def fetch_building_hub_ledger(
     except Exception as exc:
         return {
             "ok": False,
-            "error": f"건축물대장 조회 중 오류 발생: {type(exc).__name__}: {exc}",
+            "error": _friendly_http_error("공공데이터포털(국토교통부 건축HUB) 건축물대장", exc),
             "title_info": {},
             "unit_info": {},
+            "detail": {},
         }
 
 
