@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import io
 import re
+import uuid
 import xml.etree.ElementTree as ET
 import zipfile
 from pathlib import Path
@@ -249,3 +250,110 @@ def parse_clause_file(filename: str, file_bytes: bytes) -> dict[str, Any]:
             "raw_text": "",
             "error": f"문서 분석 중 오류가 발생했습니다: {type(exc).__name__}: {exc}",
         }
+
+
+# ==================== 업로드 파일별 출처 메타데이터 및 일괄 삭제 헬퍼 ====================
+
+def create_upload_batch_id() -> str:
+    """업로드 회차별 고유 배치 ID를 생성한다."""
+    return f"batch_{uuid.uuid4().hex[:10]}"
+
+
+def sync_clause_meta_list(
+    custom_list: list[str],
+    meta_list: list[dict[str, str]],
+) -> list[dict[str, str]]:
+    """custom_list와 1:1 병렬 메타데이터 리스트 길이를 항상 일치시킨다."""
+    while len(meta_list) < len(custom_list):
+        meta_list.append({"source": "manual", "upload_batch_id": "", "source_filename": ""})
+    if len(meta_list) > len(custom_list):
+        del meta_list[len(custom_list):]
+    return meta_list
+
+
+def summarize_attached_batches(
+    custom_list: list[str],
+    meta_list: list[dict[str, str]],
+) -> list[dict[str, Any]]:
+    """현재 계약서에 첨부되어 있는 업로드 특약 문서별 항목 수를 순서대로 집계한다."""
+    sync_clause_meta_list(custom_list, meta_list)
+    by_batch: dict[str, dict[str, Any]] = {}
+    ordered_ids: list[str] = []
+    for idx, (txt, meta) in enumerate(zip(custom_list, meta_list)):
+        if not str(txt).strip() or not isinstance(meta, dict):
+            continue
+        bid = str(meta.get("upload_batch_id") or "").strip()
+        fname = str(meta.get("source_filename") or "").strip()
+        if not bid:
+            continue
+        if bid not in by_batch:
+            ordered_ids.append(bid)
+            by_batch[bid] = {
+                "upload_batch_id": bid,
+                "source_filename": fname or "업로드 문서",
+                "count": 0,
+                "indices": [],
+            }
+        by_batch[bid]["count"] += 1
+        by_batch[bid]["indices"].append(idx)
+    return [by_batch[bid] for bid in ordered_ids]
+
+
+def remove_clauses_by_indices(
+    custom_list: list[str],
+    meta_list: list[dict[str, str]],
+    order_tokens: list[str],
+    indices_to_remove: set[int],
+) -> list[str]:
+    """지정한 custom_list 인덱스들을 메타데이터와 함께 안전 삭제하고 order_tokens의 c:<idx>를 정확히 재매핑한다."""
+    sync_clause_meta_list(custom_list, meta_list)
+    if not indices_to_remove:
+        return list(order_tokens)
+
+    new_custom: list[str] = []
+    new_meta: list[dict[str, str]] = []
+    old_to_new: dict[int, int] = {}
+    for old_idx, (txt, meta) in enumerate(zip(custom_list, meta_list)):
+        if old_idx in indices_to_remove:
+            continue
+        old_to_new[old_idx] = len(new_custom)
+        new_custom.append(txt)
+        new_meta.append(meta)
+
+    custom_list[:] = new_custom
+    meta_list[:] = new_meta
+
+    new_order: list[str] = []
+    for tok in order_tokens:
+        if ":" not in tok:
+            continue
+        tk, raw_id = tok.split(":", 1)
+        if tk == "p":
+            new_order.append(tok)
+        elif tk == "c":
+            try:
+                old_i = int(raw_id)
+            except ValueError:
+                continue
+            if old_i in old_to_new:
+                new_order.append(f"c:{old_to_new[old_i]}")
+    return new_order
+
+
+def remove_clauses_by_batch_id(
+    custom_list: list[str],
+    meta_list: list[dict[str, str]],
+    order_tokens: list[str],
+    batch_id: str,
+) -> tuple[list[str], int]:
+    """특정 upload_batch_id에 속한 특약 조항만 정확히 일괄 삭제하고 재매핑된 order_tokens와 삭제 건수를 반환한다."""
+    sync_clause_meta_list(custom_list, meta_list)
+    target_indices = {
+        idx
+        for idx, meta in enumerate(meta_list)
+        if isinstance(meta, dict) and str(meta.get("upload_batch_id") or "") == batch_id
+    }
+    if not target_indices:
+        return list(order_tokens), 0
+    new_order = remove_clauses_by_indices(custom_list, meta_list, order_tokens, target_indices)
+    return new_order, len(target_indices)
