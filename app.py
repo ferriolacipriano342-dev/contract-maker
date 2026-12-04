@@ -17,7 +17,7 @@ from typing import Any
 import streamlit as st
 import streamlit.components.v1 as components
 
-from modules import contract_archive, dashboard_tools, law_api
+from modules import clause_uploader, contract_archive, dashboard_tools, law_api
 from utils.ai_extractor import (
     delete_gemini_api_key_from_secrets,
     extract_contract_fields_from_documents,
@@ -599,6 +599,62 @@ st.markdown(
         font-size: 0.85rem;
         line-height: 1.42;
         color: #0f172a;
+      }
+      /* ⚖️ 전문 법률 특약 작성 스튜디오 카드 & 딥 네이비 실행 버튼 */
+      .st-key-legal_clause_studio {
+        border: 1px solid #CBD5E1 !important;
+        border-top: 3px solid #1E293B !important;
+        border-radius: 12px !important;
+        padding: 18px !important;
+        background: #F8FAFC !important;
+        box-shadow: 0 3px 12px rgba(15, 23, 42, 0.05) !important;
+        margin-top: 0.35rem !important;
+        margin-bottom: 0.55rem !important;
+      }
+      .legal-studio-title {
+        font-size: 1.05rem;
+        font-weight: 800;
+        color: #0F172A;
+        letter-spacing: -0.015em;
+        margin: 0 0 4px 0;
+      }
+      .legal-studio-sub {
+        font-size: 0.84rem;
+        color: #475569;
+        margin: 0 0 10px 0;
+        line-height: 1.45;
+      }
+      .st-key-legal_clause_studio textarea {
+        font-size: 0.96rem !important;
+        line-height: 1.6 !important;
+        padding: 12px 14px !important;
+        background: #FFFFFF !important;
+        border: 1.5px solid #CBD5E1 !important;
+        border-radius: 9px !important;
+        color: #0F172A !important;
+      }
+      .st-key-legal_clause_studio textarea:focus {
+        border-color: #1E3A8A !important;
+        box-shadow: 0 0 0 2px rgba(30, 58, 138, 0.14) !important;
+      }
+      .st-key-legal_clause_studio [data-testid="stButton"] button {
+        min-height: 46px !important;
+        background: #1E3A8A !important;
+        border: 1px solid #1E3A8A !important;
+        color: #FFFFFF !important;
+        font-weight: 800 !important;
+        border-radius: 9px !important;
+        box-shadow: 0 3px 10px rgba(30, 58, 138, 0.22) !important;
+        transition: background-color 0.15s ease, transform 0.1s ease !important;
+      }
+      .st-key-legal_clause_studio [data-testid="stButton"] button:hover {
+        background: #172554 !important;
+        border-color: #172554 !important;
+      }
+      .st-key-legal_clause_studio [data-testid="stButton"] button p {
+        color: #FFFFFF !important;
+        font-size: 0.95rem !important;
+        font-weight: 800 !important;
       }
       /* Sticky 동작 보장을 위해 워크스페이스 래퍼 overflow: visible 명시 */
       .st-key-workspace_split,
@@ -2985,51 +3041,159 @@ def render_clause_selector(
             resolved = resolve_smart_clause_placeholders(resolved, live_form)
             resolved_presets[cid] = resolved
 
-    # 3) ✨ AI 맞춤 법률 특약 생성기
+    # 3) ⚖️ 전문 법률 특약 작성 스튜디오 (기존 AI API 호출 로직 유지 + 전문가 스타일 리디자인)
     st.markdown("---")
-    st.markdown("**✨ AI 맞춤 법률 특약 생성기**")
-    ai_note_key = f"ai_clause_note_{nonce}_{contract_type}"
-    ai_note_text = st.text_input(
-        "현장 합의 내용 (구어체 입력)",
-        key=ai_note_key,
-        placeholder="예: 잔금 전에 매도인이 도배·장판 새로 해주고, 입주 후 6개월 내 누수 생기면 수리비 부담",
-        label_visibility="collapsed",
-    )
     custom_map: dict[str, list[str]] = st.session_state["custom_clauses_by_type"]
     custom_list: list[str] = custom_map.setdefault(contract_type, [])
 
-    if st.button(
-        "✨ AI 법률 특약으로 변환·추가",
-        key=f"ai_clause_gen_btn_{nonce}_{contract_type}",
-        type="primary",
-        use_container_width=True,
-    ):
-        api_key = get_gemini_api_key(st.secrets)
-        with st.spinner("🤖 AI가 현장 합의를 정식 법률 특약 문구로 다듬고 있습니다..."):
-            gen_res = generate_legal_clauses_from_text(
-                user_note=ai_note_text,
-                contract_type_label=type_cfg["label"],
-                api_key=api_key,
-                party1_label=p1_role,
-                party2_label=p2_role,
-                timeout_seconds=60,
-            )
-        if gen_res.get("ok"):
-            for new_c in gen_res.get("clauses", []):
-                custom_list.append(new_c)
-            st.session_state["_pending_clear_keys"] = [ai_note_key]
-            st.session_state["_ai_clause_feedback"] = ("success", gen_res.get("message", "AI 특약이 추가되었습니다."))
-            st.rerun()
-        else:
-            st.session_state["_ai_clause_feedback"] = ("error", gen_res.get("message", "AI 특약 생성 실패"))
-            st.rerun()
+    with st.container(key="legal_clause_studio"):
+        st.markdown(
+            """
+            <div class="legal-studio-title">⚖️ 전문 법률 특약 작성 스튜디오</div>
+            <div class="legal-studio-sub">협의 내용을 입력하면 법적 효력을 갖춘 표준 특약 조항으로 정교하게 작성합니다.</div>
+            """,
+            unsafe_allow_html=True,
+        )
+        ai_note_key = f"ai_clause_note_{nonce}_{contract_type}"
+        ai_note_text = st.text_area(
+            "현장 협의 내용 입력",
+            key=ai_note_key,
+            height=120,
+            placeholder=(
+                "예) 잔금일 전까지 매도인이 도배·장판을 완료하고, 입주 후 6개월 내 누수 발생 시 "
+                "매도인이 수리비를 부담한다. / 요양원 종사자 유인 금지 및 위반 시 위약금 1억 원"
+            ),
+            label_visibility="collapsed",
+        )
+        if st.button(
+            "⚖️ 전문 법률 특약으로 작성 · 추가",
+            key=f"ai_clause_gen_btn_{nonce}_{contract_type}",
+            type="primary",
+            use_container_width=True,
+        ):
+            api_key = get_gemini_api_key(st.secrets)
+            with st.spinner("⚖️ 협의 내용을 표준 법률 특약 조항으로 작성하는 중입니다..."):
+                gen_res = generate_legal_clauses_from_text(
+                    user_note=ai_note_text,
+                    contract_type_label=type_cfg["label"],
+                    api_key=api_key,
+                    party1_label=p1_role,
+                    party2_label=p2_role,
+                    timeout_seconds=60,
+                )
+            if gen_res.get("ok"):
+                added_clauses = [str(c).strip() for c in gen_res.get("clauses", []) if str(c).strip()]
+                for new_c in added_clauses:
+                    custom_list.append(new_c)
+                st.session_state["_pending_clear_keys"] = [ai_note_key]
+                st.session_state["_ai_clause_feedback"] = (
+                    "success",
+                    f"✅ 전문 법률 특약 {len(added_clauses)}개 항이 계약서에 추가되었습니다.",
+                )
+                st.rerun()
+            else:
+                st.session_state["_ai_clause_feedback"] = ("error", gen_res.get("message", "특약 작성에 실패했습니다."))
+                st.rerun()
 
-    ai_fb = st.session_state.get("_ai_clause_feedback")
-    if isinstance(ai_fb, tuple) and len(ai_fb) == 2:
-        if ai_fb[0] == "success":
-            st.success(ai_fb[1])
-        else:
-            st.error(ai_fb[1])
+        ai_fb = st.session_state.get("_ai_clause_feedback")
+        if isinstance(ai_fb, tuple) and len(ai_fb) == 2:
+            if ai_fb[0] == "success":
+                st.success(ai_fb[1])
+            else:
+                st.error(ai_fb[1])
+
+    # 3-2) 📎 별도 특약 문서 업로드 · 바로 첨부 (.docx / .hwpx / .pdf / .txt)
+    with st.expander("📎 별도 특약 문서 업로드 · 바로 첨부 (.docx / .hwpx / .pdf / .txt)", expanded=False):
+        st.caption(
+            "별도로 작성해 둔 특약 문서(.docx, .hwpx, .pdf, .txt)를 올리면 조항별로 자동 분리해 계약서에 바로 추가하거나 전체 교체할 수 있습니다."
+        )
+        up_file = st.file_uploader(
+            "특약 문서 파일 선택",
+            type=list(clause_uploader.SUPPORTED_CLAUSE_EXTENSIONS),
+            key=f"clause_doc_uploader_{nonce}_{contract_type}",
+            label_visibility="collapsed",
+        )
+        up_fb_key = f"_clause_upload_fb_{contract_type}"
+        if up_file is not None:
+            raw_bytes = up_file.getvalue()
+            file_sig = hashlib.sha256(f"{up_file.name}:".encode("utf-8") + raw_bytes).hexdigest()[:16]
+            cache_key = f"_clause_upload_parsed_{contract_type}"
+            cached = st.session_state.get(cache_key)
+            if not isinstance(cached, dict) or cached.get("sig") != file_sig:
+                parsed_res = clause_uploader.parse_clause_file(up_file.name, raw_bytes)
+                parsed_res["sig"] = file_sig
+                parsed_res["filename"] = up_file.name
+                st.session_state[cache_key] = parsed_res
+            else:
+                parsed_res = cached
+
+            if not parsed_res.get("ok"):
+                st.warning(f"⚠️ {parsed_res.get('error', '문서에서 특약 조항을 추출하지 못했습니다.')}")
+            else:
+                extracted_items: list[str] = parsed_res.get("clauses") or []
+                st.markdown(
+                    f"**📄 `{up_file.name}`에서 총 {len(extracted_items)}개 특약 조항 추출됨** "
+                    "(반영할 조항을 선택하세요)"
+                )
+                selected_upload_clauses: list[str] = []
+                for idx_u, cl_text in enumerate(extracted_items):
+                    chk_u_key = f"up_cl_chk_{nonce}_{contract_type}_{file_sig}_{idx_u}"
+                    if chk_u_key not in st.session_state:
+                        st.session_state[chk_u_key] = True
+                    preview_lbl = f"{idx_u + 1}. {cl_text}"
+                    if st.checkbox(preview_lbl, key=chk_u_key):
+                        selected_upload_clauses.append(cl_text)
+
+                st.caption(
+                    f"선택된 조항: **{len(selected_upload_clauses)} / {len(extracted_items)}항** · "
+                    "⚠️ '전체 교체'를 누르면 현재 체크된 표준 특약과 기존 맞춤 특약이 모두 비워지고 업로드 조항으로 대체됩니다."
+                )
+                ub1, ub2 = st.columns(2, gap="small")
+                with ub1:
+                    if st.button(
+                        "➕ 기존 특약 뒤에 바로 추가",
+                        key=f"up_cl_append_btn_{nonce}_{contract_type}",
+                        type="primary",
+                        disabled=len(selected_upload_clauses) == 0,
+                        use_container_width=True,
+                    ):
+                        for item_txt in selected_upload_clauses:
+                            custom_list.append(item_txt)
+                        st.session_state[up_fb_key] = (
+                            "success",
+                            f"✅ 업로드한 특약 {len(selected_upload_clauses)}개 항을 기존 특약 뒤에 추가했습니다.",
+                        )
+                        st.rerun()
+                with ub2:
+                    if st.button(
+                        "🔄 업로드 문서로 특약 전체 교체",
+                        key=f"up_cl_replace_btn_{nonce}_{contract_type}",
+                        disabled=len(selected_upload_clauses) == 0,
+                        use_container_width=True,
+                    ):
+                        # 현재 유형의 모든 표준 프리셋 체크 해제 예약 + 기존 맞춤 특약/순서 완전 교체
+                        pending_unchecks = list(st.session_state.get("_pending_uncheck_keys", []))
+                        for clause_def in clauses_def:
+                            p_chk_key = f"chk_{nonce}_{contract_type}_{clause_def['id']}"
+                            if p_chk_key not in pending_unchecks:
+                                pending_unchecks.append(p_chk_key)
+                        st.session_state["_pending_uncheck_keys"] = pending_unchecks
+                        custom_list[:] = list(selected_upload_clauses)
+                        st.session_state.setdefault("clause_order_by_type", {})[contract_type] = [
+                            f"c:{i}" for i in range(len(selected_upload_clauses))
+                        ]
+                        st.session_state[up_fb_key] = (
+                            "success",
+                            f"🔄 기존 특약을 비우고 업로드한 특약 {len(selected_upload_clauses)}개 항으로 전체 교체했습니다.",
+                        )
+                        st.rerun()
+
+        up_fb = st.session_state.get(up_fb_key)
+        if isinstance(up_fb, tuple) and len(up_fb) == 2:
+            if up_fb[0] == "success":
+                st.success(up_fb[1])
+            else:
+                st.error(up_fb[1])
 
     # 4) 수동 사용자 정의 특약 직접 추가
     st.markdown("**➕ 사용자 정의 특약 직접 추가**")
@@ -4458,7 +4622,7 @@ def main() -> None:
                 live_form["handover_date"] = st.date_input(handover_lbl, key=_wkey("handover_date"))
 
         # ③ 전문가용 정밀 특약사항 시스템
-        with st.container(key="sec_clause"), st.expander("③ 정밀 특약사항 · AI 법률 특약 생성기", expanded=not blank_form_mode):
+        with st.container(key="sec_clause"), st.expander("③ 정밀 특약사항 · 전문 법률 특약 스튜디오", expanded=not blank_form_mode):
             if blank_form_mode:
                 st.info(
                     "📄 현재 **[빈 양식 모드]**가 켜져 있어 특약사항이 깨끗한 수기용 빈칸으로 출력됩니다."
