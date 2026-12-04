@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import html
 import json
 from datetime import date, timedelta
 from pathlib import Path
@@ -2063,6 +2064,8 @@ def ensure_state_initialized() -> None:
         st.session_state["draft_mode"] = False
     if "custom_clauses_by_type" not in st.session_state:
         st.session_state["custom_clauses_by_type"] = {}
+    if "custom_clause_meta_by_type" not in st.session_state:
+        st.session_state["custom_clause_meta_by_type"] = {}
     if "clause_order_by_type" not in st.session_state:
         st.session_state["clause_order_by_type"] = {}
     if "_clause_overrides" not in st.session_state:
@@ -2214,6 +2217,7 @@ def start_new_contract(keep_type: bool = True) -> None:
     st.session_state["current_contract_status"] = "unsaved"
     st.session_state["_pending_blank_form_mode"] = True
     st.session_state["custom_clauses_by_type"] = {}
+    st.session_state["custom_clause_meta_by_type"] = {}
     st.session_state["clause_order_by_type"] = {}
     st.session_state["_clause_overrides"] = {}
     st.session_state["_ai_clause_feedback"] = None
@@ -2236,6 +2240,7 @@ def reset_form_to_empty() -> None:
     st.session_state["_disclosure_data"] = get_empty_disclosure_data(get_default_disclosure_type(cur_t), cur_t)
     st.session_state["_pending_blank_form_mode"] = True
     st.session_state["custom_clauses_by_type"] = {}
+    st.session_state["custom_clause_meta_by_type"] = {}
     st.session_state["clause_order_by_type"] = {}
     st.session_state["_clause_overrides"] = {}
     st.session_state["_ai_clause_feedback"] = None
@@ -2252,6 +2257,7 @@ def apply_sample_to_form(contract_type: str) -> None:
     )
     st.session_state["_pending_blank_form_mode"] = False
     st.session_state["custom_clauses_by_type"] = {}
+    st.session_state["custom_clause_meta_by_type"] = {}
     st.session_state["clause_order_by_type"] = {}
     st.session_state["_clause_overrides"] = {}
     st.session_state["_ai_clause_feedback"] = None
@@ -2280,6 +2286,7 @@ def apply_loaded_payload(
     st.session_state["draft_mode"] = bool(payload.get("draft_mode", False))
     st.session_state["_pending_blank_form_mode"] = False
     st.session_state["custom_clauses_by_type"] = payload.get("custom_clauses_by_type", {})
+    st.session_state["custom_clause_meta_by_type"] = payload.get("custom_clause_meta_by_type", {})
     st.session_state["clause_order_by_type"] = {}
     st.session_state["_clause_overrides"] = payload.get("clause_state", {})
     st.session_state["_ai_clause_feedback"] = None
@@ -2337,6 +2344,7 @@ def _build_storage_payload(
         "disclosure_data": dict(st.session_state.get("_disclosure_data", {})),
         "clause_state": _capture_current_clause_state(contract_type, type_cfg),
         "custom_clauses_by_type": st.session_state.get("custom_clauses_by_type", {}),
+        "custom_clause_meta_by_type": st.session_state.get("custom_clause_meta_by_type", {}),
         "color_mode": st.session_state.get("color_mode", "color"),
         "draft_mode": bool(st.session_state.get("draft_mode", False)),
     }
@@ -3045,6 +3053,10 @@ def render_clause_selector(
     st.markdown("---")
     custom_map: dict[str, list[str]] = st.session_state["custom_clauses_by_type"]
     custom_list: list[str] = custom_map.setdefault(contract_type, [])
+    meta_map: dict[str, list[dict[str, str]]] = st.session_state.setdefault("custom_clause_meta_by_type", {})
+    meta_list: list[dict[str, str]] = meta_map.setdefault(contract_type, [])
+    clause_uploader.sync_clause_meta_list(custom_list, meta_list)
+    order_map: dict[str, list[str]] = st.session_state.setdefault("clause_order_by_type", {})
 
     with st.container(key="legal_clause_studio"):
         st.markdown(
@@ -3085,6 +3097,7 @@ def render_clause_selector(
                 added_clauses = [str(c).strip() for c in gen_res.get("clauses", []) if str(c).strip()]
                 for new_c in added_clauses:
                     custom_list.append(new_c)
+                    meta_list.append({"source": "ai", "upload_batch_id": "", "source_filename": ""})
                 st.session_state["_pending_clear_keys"] = [ai_note_key]
                 st.session_state["_ai_clause_feedback"] = (
                     "success",
@@ -3103,6 +3116,7 @@ def render_clause_selector(
                 st.error(ai_fb[1])
 
     # 3-2) 📎 별도 특약 문서 업로드 · 바로 첨부 (.docx / .hwpx / .pdf / .txt)
+    up_fb_key = f"_clause_upload_fb_{contract_type}"
     with st.expander("📎 별도 특약 문서 업로드 · 바로 첨부 (.docx / .hwpx / .pdf / .txt)", expanded=False):
         st.caption(
             "별도로 작성해 둔 특약 문서(.docx, .hwpx, .pdf, .txt)를 올리면 조항별로 자동 분리해 계약서에 바로 추가하거나 전체 교체할 수 있습니다."
@@ -3113,7 +3127,6 @@ def render_clause_selector(
             key=f"clause_doc_uploader_{nonce}_{contract_type}",
             label_visibility="collapsed",
         )
-        up_fb_key = f"_clause_upload_fb_{contract_type}"
         if up_file is not None:
             raw_bytes = up_file.getvalue()
             file_sig = hashlib.sha256(f"{up_file.name}:".encode("utf-8") + raw_bytes).hexdigest()[:16]
@@ -3144,6 +3157,13 @@ def render_clause_selector(
                     if st.checkbox(preview_lbl, key=chk_u_key):
                         selected_upload_clauses.append(cl_text)
 
+                # 대량 오첨부 방지 안내 (20개 이상 조항 추출 시 경고)
+                if len(extracted_items) >= 20:
+                    st.warning(
+                        f"⚠️ 총 {len(extracted_items)}개 항이 추출되었습니다. "
+                        "계약서 특약 문서가 맞는지 확인 후 추가하세요."
+                    )
+
                 st.caption(
                     f"선택된 조항: **{len(selected_upload_clauses)} / {len(extracted_items)}항** · "
                     "⚠️ '전체 교체'를 누르면 현재 체크된 표준 특약과 기존 맞춤 특약이 모두 비워지고 업로드 조항으로 대체됩니다."
@@ -3157,11 +3177,19 @@ def render_clause_selector(
                         disabled=len(selected_upload_clauses) == 0,
                         use_container_width=True,
                     ):
+                        batch_id = clause_uploader.create_upload_batch_id()
                         for item_txt in selected_upload_clauses:
                             custom_list.append(item_txt)
+                            meta_list.append(
+                                {
+                                    "source": "upload",
+                                    "upload_batch_id": batch_id,
+                                    "source_filename": up_file.name,
+                                }
+                            )
                         st.session_state[up_fb_key] = (
                             "success",
-                            f"✅ 업로드한 특약 {len(selected_upload_clauses)}개 항을 기존 특약 뒤에 추가했습니다.",
+                            f"✅ `{up_file.name}`의 특약 {len(selected_upload_clauses)}개 항을 기존 특약 뒤에 추가했습니다.",
                         )
                         st.rerun()
                 with ub2:
@@ -3171,20 +3199,27 @@ def render_clause_selector(
                         disabled=len(selected_upload_clauses) == 0,
                         use_container_width=True,
                     ):
-                        # 현재 유형의 모든 표준 프리셋 체크 해제 예약 + 기존 맞춤 특약/순서 완전 교체
+                        # 현재 유형의 모든 표준 프리셋 체크 해제 예약 + 기존 맞춤 특약/메타/순서 완전 교체
                         pending_unchecks = list(st.session_state.get("_pending_uncheck_keys", []))
                         for clause_def in clauses_def:
                             p_chk_key = f"chk_{nonce}_{contract_type}_{clause_def['id']}"
                             if p_chk_key not in pending_unchecks:
                                 pending_unchecks.append(p_chk_key)
                         st.session_state["_pending_uncheck_keys"] = pending_unchecks
+                        batch_id = clause_uploader.create_upload_batch_id()
                         custom_list[:] = list(selected_upload_clauses)
-                        st.session_state.setdefault("clause_order_by_type", {})[contract_type] = [
-                            f"c:{i}" for i in range(len(selected_upload_clauses))
+                        meta_list[:] = [
+                            {
+                                "source": "upload",
+                                "upload_batch_id": batch_id,
+                                "source_filename": up_file.name,
+                            }
+                            for _ in selected_upload_clauses
                         ]
+                        order_map[contract_type] = [f"c:{i}" for i in range(len(selected_upload_clauses))]
                         st.session_state[up_fb_key] = (
                             "success",
-                            f"🔄 기존 특약을 비우고 업로드한 특약 {len(selected_upload_clauses)}개 항으로 전체 교체했습니다.",
+                            f"🔄 기존 특약을 비우고 `{up_file.name}`의 특약 {len(selected_upload_clauses)}개 항으로 전체 교체했습니다.",
                         )
                         st.rerun()
 
@@ -3194,6 +3229,37 @@ def render_clause_selector(
                 st.success(up_fb[1])
             else:
                 st.error(up_fb[1])
+
+    # 3-3) 📂 현재 계약서에 첨부된 특약 문서 목록 및 파일별 일괄 삭제
+    attached_batches = clause_uploader.summarize_attached_batches(custom_list, meta_list)
+    if attached_batches:
+        st.markdown("**📂 현재 계약서에 첨부된 특약 문서**")
+        for b_idx, batch in enumerate(attached_batches):
+            bid = batch["upload_batch_id"]
+            b_name = batch["source_filename"]
+            b_cnt = batch["count"]
+            bc_info, bc_del = st.columns([2.7, 1.3], gap="small")
+            with bc_info:
+                st.markdown(
+                    f'<div class="clause-order-card">📄 <strong>{html.escape(b_name)}</strong> ({b_cnt}개 항)</div>',
+                    unsafe_allow_html=True,
+                )
+            with bc_del:
+                if st.button(
+                    "🗑️ 이 문서만 일괄 삭제",
+                    key=f"cl_batch_del_{nonce}_{contract_type}_{bid}_{b_idx}",
+                    use_container_width=True,
+                ):
+                    cur_ord = list(order_map.get(contract_type, []))
+                    new_ord, removed_n = clause_uploader.remove_clauses_by_batch_id(
+                        custom_list, meta_list, cur_ord, bid
+                    )
+                    order_map[contract_type] = new_ord
+                    st.session_state[up_fb_key] = (
+                        "success",
+                        f"🗑️ `{b_name}`에서 추가된 특약 {removed_n}개 항만 일괄 삭제했습니다.",
+                    )
+                    st.rerun()
 
     # 4) 수동 사용자 정의 특약 직접 추가
     st.markdown("**➕ 사용자 정의 특약 직접 추가**")
@@ -3210,11 +3276,12 @@ def render_clause_selector(
         if st.button("추가", key=f"add_btn_{nonce}_{contract_type}", use_container_width=True):
             if new_clause_text.strip():
                 custom_list.append(new_clause_text.strip())
+                meta_list.append({"source": "manual", "upload_batch_id": "", "source_filename": ""})
                 st.session_state["_pending_clear_keys"] = [new_clause_key]
                 st.rerun()
 
-    # 5) 적용된 특약 통합 순서 관리 (▲ 위로 / ▼ 아래로 / 🗑️ 개별 삭제)
-    order_map: dict[str, list[str]] = st.session_state.setdefault("clause_order_by_type", {})
+    # 5) 적용된 특약 통합 순서 관리 (일괄 정리 3종 + ▲ 위로 / ▼ 아래로 / 🗑️ 개별 삭제)
+    clause_uploader.sync_clause_meta_list(custom_list, meta_list)
     order_tokens: list[str] = list(order_map.get(contract_type, []))
 
     valid_tokens: list[str] = [f"p:{cid}" for cid in resolved_presets] + [
@@ -3229,15 +3296,133 @@ def render_clause_selector(
     order_map[contract_type] = order_tokens
 
     rendered_list: list[str] = []
+    multi_del_key = f"cl_multi_del_mode_{nonce}_{contract_type}"
+    clear_confirm_key = f"cl_clear_all_confirm_{nonce}_{contract_type}"
+    if not order_tokens:
+        st.session_state[clear_confirm_key] = False
+        st.session_state[multi_del_key] = False
     if order_tokens:
         st.markdown("---")
         annex_hint = (
             f" · 📄 **{len(order_tokens)}항 (5항 초과 → 2페이지 [별지] 자동 분리)**"
             if len(order_tokens) > MAX_INLINE_CLAUSE_COUNT
-            else f" · A4 1페이지 내 표시 (5항 초과 시 별지 자동 분리)"
+            else " · A4 1페이지 내 표시 (5항 초과 시 별지 자동 분리)"
         )
         st.markdown(f"**📋 적용된 특약 순서 관리 (총 {len(order_tokens)}항)**")
         st.caption(annex_hint.lstrip(" · "))
+
+        # 상단 컴팩트 일괄 정리 관리 바 3종: ① 다중 선택 삭제 토글 / ② 표준 특약만 남기기 / ③ 전체 삭제
+        has_custom_items = any(tok.startswith("c:") for tok in order_tokens)
+
+        mb1, mb2, mb3 = st.columns([1.35, 1.45, 0.95], gap="small")
+        with mb1:
+            multi_del_mode = st.toggle("☑️ 다중 선택 삭제", key=multi_del_key)
+        with mb2:
+            if st.button(
+                "🧹 표준 특약만 남기기",
+                key=f"cl_keep_std_btn_{nonce}_{contract_type}",
+                disabled=not has_custom_items,
+                use_container_width=True,
+                help="기본 [표준] 특약만 남기고 업로드·AI·직접 추가한 나머지 특약을 한 번에 정리합니다.",
+            ):
+                custom_list.clear()
+                meta_list.clear()
+                order_map[contract_type] = [tok for tok in order_tokens if tok.startswith("p:")]
+                st.session_state[clear_confirm_key] = False
+                st.toast("🧹 [표준] 특약만 남기고 나머지 특약을 모두 정리했습니다.")
+                st.rerun()
+        with mb3:
+            if st.button(
+                "🗑️ 전체 삭제",
+                key=f"cl_clear_all_btn_{nonce}_{contract_type}",
+                use_container_width=True,
+                help="현재 적용된 모든 특약(표준·맞춤 전체)을 비웁니다.",
+            ):
+                st.session_state[clear_confirm_key] = True
+                st.rerun()
+
+        # ③ 전체 삭제 2단계 확인 박스
+        if st.session_state.get(clear_confirm_key):
+            st.warning("⚠️ 적용된 모든 특약(표준·맞춤·업로드 전체)을 삭제할까요?")
+            cc1, cc2 = st.columns(2, gap="small")
+            with cc1:
+                if st.button(
+                    "✅ 전체 삭제 확정",
+                    key=f"cl_clear_all_yes_{nonce}_{contract_type}",
+                    type="primary",
+                    use_container_width=True,
+                ):
+                    pending_unchecks = list(st.session_state.get("_pending_uncheck_keys", []))
+                    for clause_def in clauses_def:
+                        p_chk_key = f"chk_{nonce}_{contract_type}_{clause_def['id']}"
+                        if p_chk_key not in pending_unchecks:
+                            pending_unchecks.append(p_chk_key)
+                    st.session_state["_pending_uncheck_keys"] = pending_unchecks
+                    custom_list.clear()
+                    meta_list.clear()
+                    order_map[contract_type] = []
+                    st.session_state[clear_confirm_key] = False
+                    st.toast("🗑️ 적용된 모든 특약을 삭제했습니다.")
+                    st.rerun()
+            with cc2:
+                if st.button(
+                    "취소",
+                    key=f"cl_clear_all_no_{nonce}_{contract_type}",
+                    use_container_width=True,
+                ):
+                    st.session_state[clear_confirm_key] = False
+                    st.rerun()
+
+        # ① 다중 선택 삭제 토글 ON 시 상단 [전체 선택] [선택 항목 일괄 삭제] 바
+        if multi_del_mode:
+            msel_keys = {tok: f"cl_msel_{nonce}_{contract_type}_{tok}" for tok in order_tokens}
+            selected_tokens = [tok for tok in order_tokens if st.session_state.get(msel_keys[tok], False)]
+            all_selected = len(selected_tokens) == len(order_tokens) and len(order_tokens) > 0
+
+            def _toggle_select_all_clauses(target_val: bool, keys_to_set: list[str]) -> None:
+                for k_item in keys_to_set:
+                    st.session_state[k_item] = target_val
+
+            ms1, ms2 = st.columns([1.0, 1.6], gap="small")
+            with ms1:
+                st.button(
+                    "⬜ 전체 해제" if all_selected else "✅ 전체 선택",
+                    key=f"cl_msel_all_btn_{nonce}_{contract_type}",
+                    on_click=_toggle_select_all_clauses,
+                    args=(not all_selected, list(msel_keys.values())),
+                    use_container_width=True,
+                )
+            with ms2:
+                if st.button(
+                    f"🗑️ 선택 항목 일괄 삭제 ({len(selected_tokens)}건)",
+                    key=f"cl_msel_del_btn_{nonce}_{contract_type}",
+                    type="primary",
+                    disabled=len(selected_tokens) == 0,
+                    use_container_width=True,
+                ):
+                    pending_unchecks = list(st.session_state.get("_pending_uncheck_keys", []))
+                    c_indices_to_del: set[int] = set()
+                    surviving_tokens: list[str] = []
+                    for tok in order_tokens:
+                        if tok in selected_tokens:
+                            tk, tid = tok.split(":", 1)
+                            if tk == "p":
+                                p_chk_key = f"chk_{nonce}_{contract_type}_{tid}"
+                                if p_chk_key not in pending_unchecks:
+                                    pending_unchecks.append(p_chk_key)
+                            else:
+                                c_indices_to_del.add(int(tid))
+                        else:
+                            surviving_tokens.append(tok)
+                    st.session_state["_pending_uncheck_keys"] = pending_unchecks
+                    new_order = clause_uploader.remove_clauses_by_indices(
+                        custom_list, meta_list, surviving_tokens, c_indices_to_del
+                    )
+                    order_map[contract_type] = new_order
+                    for k_item in msel_keys.values():
+                        st.session_state.pop(k_item, None)
+                    st.toast(f"🗑️ 선택한 특약 {len(selected_tokens)}개 항을 일괄 삭제했습니다.")
+                    st.rerun()
 
         with st.container(key="clause_order_list"):
             for pos, tok in enumerate(order_tokens):
@@ -3248,13 +3433,25 @@ def render_clause_selector(
                 else:
                     c_idx = int(raw_id)
                     raw_text = resolve_smart_clause_placeholders(str(custom_list[c_idx]), live_form)
-                    tag_badge = "맞춤/AI"
+                    c_meta = meta_list[c_idx] if c_idx < len(meta_list) and isinstance(meta_list[c_idx], dict) else {}
+                    src_fn = str(c_meta.get("source_filename") or "").strip()
+                    tag_badge = f"첨부:{src_fn}" if src_fn else "맞춤/AI"
 
                 rendered_list.append(raw_text)
-                oc_txt, oc_up, oc_dn, oc_del = st.columns([5.8, 0.75, 0.75, 0.85], gap="small")
+                if multi_del_mode:
+                    oc_chk, oc_txt, oc_up, oc_dn, oc_del = st.columns([0.55, 5.25, 0.75, 0.75, 0.85], gap="small")
+                    with oc_chk:
+                        st.checkbox(
+                            f"{pos + 1}항 선택",
+                            key=f"cl_msel_{nonce}_{contract_type}_{tok}",
+                            label_visibility="collapsed",
+                        )
+                else:
+                    oc_txt, oc_up, oc_dn, oc_del = st.columns([5.8, 0.75, 0.75, 0.85], gap="small")
+
                 with oc_txt:
                     st.markdown(
-                        f'<div class="clause-order-card"><strong>{pos + 1}항 [{tag_badge}]</strong> {raw_text}</div>',
+                        f'<div class="clause-order-card"><strong>{pos + 1}항 [{html.escape(tag_badge)}]</strong> {html.escape(raw_text)}</div>',
                         unsafe_allow_html=True,
                     )
                 with oc_up:
@@ -3293,20 +3490,9 @@ def render_clause_selector(
                             order_map[contract_type] = order_tokens
                         else:
                             del_idx = int(raw_id)
-                            custom_list.pop(del_idx)
-                            # 커스텀 인덱스 재정렬
-                            new_order: list[str] = []
-                            for t in order_tokens:
-                                tk, ti = t.split(":", 1)
-                                if tk == "p":
-                                    new_order.append(t)
-                                else:
-                                    old_i = int(ti)
-                                    if old_i < del_idx:
-                                        new_order.append(f"c:{old_i}")
-                                    elif old_i > del_idx:
-                                        new_order.append(f"c:{old_i - 1}")
-                            order_map[contract_type] = new_order
+                            order_map[contract_type] = clause_uploader.remove_clauses_by_indices(
+                                custom_list, meta_list, order_tokens, {del_idx}
+                            )
                         st.rerun()
 
     st.markdown("---")
