@@ -18,7 +18,7 @@ from typing import Any
 import streamlit as st
 import streamlit.components.v1 as components
 
-from modules import clause_uploader, contract_archive, dashboard_tools, law_api
+from modules import app_branding, clause_uploader, contract_archive, dashboard_tools, disclosure_full_editor, law_api, party_helpers
 from utils.ai_extractor import (
     delete_gemini_api_key_from_secrets,
     extract_contract_fields_from_documents,
@@ -33,6 +33,7 @@ from utils.disclosure import (
     calculate_brokerage_fee,
     get_deal_mode,
     get_default_disclosure_type,
+    get_default_subtypes,
     get_default_tax_rates,
     get_empty_disclosure_data,
     get_normal_preset_disclosure_data,
@@ -54,12 +55,20 @@ from utils.doc_generator import (
     save_custom_hwpx_template,
 )
 from utils.formatter import (
+    APARTMENT_TYPES,
     CONTRACT_TYPE_META,
+    JEONSE_TYPES,
     MAX_INLINE_CLAUSE_COUNT,
     MAX_INLINE_CLAUSE_LINES,
+    MULTI_FAMILY_TYPES,
+    OFFICETEL_TYPES,
+    RESIDENTIAL_LEASE_TYPES,
+    SALE_BUILDING_TYPES,
+    WOLSE_TYPES,
     build_contract_context,
     calculate_balance,
     calculate_lease_duration,
+    expand_clauses_library,
     format_date_kr,
     format_price_per_pyeong,
     format_pyeong,
@@ -103,6 +112,20 @@ CONTRACT_TYPE_THEMES: dict[str, dict[str, str]] = {
         "soft_bg": "#EFF6FF",
         "badge_bg": "#DBEAFE",
     },
+    "apartment_jeonse": {
+        "category": "🏢 주거 · 아파트",
+        "primary": "#1D4ED8",
+        "hover": "#1E40AF",
+        "soft_bg": "#EFF6FF",
+        "badge_bg": "#DBEAFE",
+    },
+    "apartment_wolse": {
+        "category": "🏢 주거 · 아파트",
+        "primary": "#1D4ED8",
+        "hover": "#1E40AF",
+        "soft_bg": "#EFF6FF",
+        "badge_bg": "#DBEAFE",
+    },
     "real_estate_sale": {
         "category": "🏠 주거 · 주택",
         "primary": "#1D4ED8",
@@ -111,14 +134,56 @@ CONTRACT_TYPE_THEMES: dict[str, dict[str, str]] = {
         "badge_bg": "#DBEAFE",
     },
     "housing_jeonse": {
-        "category": "🏠 주거 · 전세",
+        "category": "🏠 주거 · 주택",
         "primary": "#1D4ED8",
         "hover": "#1E40AF",
         "soft_bg": "#EFF6FF",
         "badge_bg": "#DBEAFE",
     },
     "housing_wolse": {
-        "category": "🏠 주거 · 월세",
+        "category": "🏠 주거 · 주택",
+        "primary": "#1D4ED8",
+        "hover": "#1E40AF",
+        "soft_bg": "#EFF6FF",
+        "badge_bg": "#DBEAFE",
+    },
+    "multi_family_sale": {
+        "category": "🏘️ 주거 · 다가구주택",
+        "primary": "#1D4ED8",
+        "hover": "#1E40AF",
+        "soft_bg": "#EFF6FF",
+        "badge_bg": "#DBEAFE",
+    },
+    "multi_family_jeonse": {
+        "category": "🏘️ 주거 · 다가구주택",
+        "primary": "#1D4ED8",
+        "hover": "#1E40AF",
+        "soft_bg": "#EFF6FF",
+        "badge_bg": "#DBEAFE",
+    },
+    "multi_family_wolse": {
+        "category": "🏘️ 주거 · 다가구주택",
+        "primary": "#1D4ED8",
+        "hover": "#1E40AF",
+        "soft_bg": "#EFF6FF",
+        "badge_bg": "#DBEAFE",
+    },
+    "officetel_sale": {
+        "category": "🏙️ 주거 · 오피스텔",
+        "primary": "#1D4ED8",
+        "hover": "#1E40AF",
+        "soft_bg": "#EFF6FF",
+        "badge_bg": "#DBEAFE",
+    },
+    "officetel_jeonse": {
+        "category": "🏙️ 주거 · 오피스텔",
+        "primary": "#1D4ED8",
+        "hover": "#1E40AF",
+        "soft_bg": "#EFF6FF",
+        "badge_bg": "#DBEAFE",
+    },
+    "officetel_wolse": {
+        "category": "🏙️ 주거 · 오피스텔",
         "primary": "#1D4ED8",
         "hover": "#1E40AF",
         "soft_bg": "#EFF6FF",
@@ -159,13 +224,22 @@ CONTRACT_TYPE_THEMES: dict[str, dict[str, str]] = {
         "soft_bg": "#F0FDF4",
         "badge_bg": "#DCFCE7",
     },
+    "land_lease": {
+        "category": "🌳 토지 · 임대차",
+        "primary": "#15803D",
+        "hover": "#166534",
+        "soft_bg": "#F0FDF4",
+        "badge_bg": "#DCFCE7",
+    },
 }
 
+APP_ICON_PATH = app_branding.ensure_app_icon(BASE_DIR / "realty_flow_icon.png")
+
 st.set_page_config(
-    page_title="REALTY FLOW — 부동산·요양시설 전문 계약 플랫폼",
-    page_icon="◆",
+    page_title="REALTY FLOW",
+    page_icon=str(APP_ICON_PATH),
     layout="wide",
-    initial_sidebar_state="collapsed",
+    initial_sidebar_state="auto",
 )
 
 st.markdown(
@@ -255,9 +329,166 @@ st.markdown(
         background: #ffffff;
         border: 1px solid #e2e8f0;
         border-radius: 11px;
-        padding: 0.35rem 0.55rem;
+        padding: 0.36rem 0.55rem;
         margin-bottom: 0.45rem;
         box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05);
+      }
+      /* ==================== 좌측 사이드바 대형 럭셔리 부동산 유형 선택 버튼 ==================== */
+      .st-key-sb_prop_hero_wrap {
+        margin-top: 0.12rem;
+        margin-bottom: 0.18rem;
+      }
+      .st-key-sb_prop_hero_wrap [data-testid="stButton"] button {
+        background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 52%, #2563eb 100%) !important;
+        color: #ffffff !important;
+        border: 1px solid rgba(147, 197, 253, 0.45) !important;
+        border-radius: 12px !important;
+        min-height: 54px !important;
+        padding: 0.65rem 0.9rem !important;
+        box-shadow: 0 8px 18px rgba(30, 58, 138, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.22) !important;
+        transition: all 0.18s ease !important;
+      }
+      .st-key-sb_prop_hero_wrap [data-testid="stButton"] button:hover {
+        background: linear-gradient(135deg, #1e293b 0%, #1d4ed8 50%, #3b82f6 100%) !important;
+        border-color: rgba(191, 219, 254, 0.78) !important;
+        box-shadow: 0 10px 22px rgba(37, 99, 235, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.28) !important;
+        transform: translateY(-1px);
+      }
+      .st-key-sb_prop_hero_wrap [data-testid="stButton"] button p,
+      .st-key-sb_prop_hero_wrap [data-testid="stButton"] button span {
+        color: #ffffff !important;
+        font-size: 1.02rem !important;
+        font-weight: 800 !important;
+        letter-spacing: -0.01em !important;
+      }
+      .sb-prop-current-pill {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 6px;
+        background: linear-gradient(90deg, #eff6ff 0%, #f8fafc 100%);
+        border: 1px solid #bfdbfe;
+        border-left: 3.5px solid #2563eb;
+        border-radius: 9px;
+        padding: 6px 10px;
+        margin-top: -2px;
+        margin-bottom: 4px;
+        font-size: 0.81rem;
+        line-height: 1.3;
+      }
+      .sb-prop-pill-k {
+        color: #475569;
+        font-weight: 700;
+        flex-shrink: 0;
+      }
+      .sb-prop-pill-v {
+        color: #1e3a8a;
+        font-weight: 800;
+        text-align: right;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .st-key-sb_prop_panel {
+        background: #f8fafc;
+        border: 1.5px solid #93c5fd;
+        border-radius: 12px;
+        padding: 0.65rem 0.65rem 0.45rem 0.65rem;
+        margin-top: 2px;
+        margin-bottom: 0.35rem;
+        box-shadow: 0 4px 12px rgba(30, 58, 138, 0.08);
+      }
+      .st-key-sb_prop_panel label p {
+        font-size: 0.78rem !important;
+        font-weight: 800 !important;
+        color: #1e3a8a !important;
+      }
+      /* ==================== 좌측 사이드바 확인·설명 근거자료 체크 하위메뉴 ==================== */
+      .st-key-sb_ev_toggle_wrap {
+        margin-top: 0.08rem;
+        margin-bottom: 0.16rem;
+      }
+      .st-key-sb_ev_toggle_wrap [data-testid="stButton"] button {
+        background: linear-gradient(135deg, #f8fafc 0%, #eff6ff 100%) !important;
+        color: #1e3a8a !important;
+        border: 1.5px solid #93c5fd !important;
+        border-radius: 10px !important;
+        min-height: 44px !important;
+        font-weight: 800 !important;
+        box-shadow: 0 2px 6px rgba(30, 58, 138, 0.08) !important;
+      }
+      .st-key-sb_ev_toggle_wrap [data-testid="stButton"] button:hover {
+        background: #dbeafe !important;
+        border-color: #2563eb !important;
+      }
+      .st-key-sb_ev_panel {
+        background: #f8fafc;
+        border: 1px solid #cbd5e1;
+        border-left: 3.5px solid #2563eb;
+        border-radius: 10px;
+        padding: 0.55rem 0.6rem 0.5rem 0.6rem;
+        margin-top: 2px;
+        margin-bottom: 0.35rem;
+      }
+      .st-key-sb_ev_panel [data-testid="stCheckbox"] label p {
+        font-size: 0.77rem !important;
+        font-weight: 600 !important;
+        color: #1e293b !important;
+        line-height: 1.25 !important;
+      }
+      /* ==================== 좌측 사이드바 확인·설명서 전체 항목 체크 전용 버튼 ==================== */
+      .st-key-sb_disc_full_wrap {
+        margin-top: 0.08rem;
+        margin-bottom: 0.22rem;
+      }
+      .st-key-sb_disc_full_wrap [data-testid="stButton"] button {
+        background: linear-gradient(135deg, #065f46 0%, #047857 52%, #059669 100%) !important;
+        color: #ffffff !important;
+        border: 1px solid rgba(167, 243, 208, 0.45) !important;
+        border-radius: 11px !important;
+        min-height: 46px !important;
+        font-weight: 800 !important;
+        box-shadow: 0 5px 14px rgba(6, 95, 70, 0.24) !important;
+        transition: all 0.16s ease !important;
+      }
+      .st-key-sb_disc_full_wrap [data-testid="stButton"] button:hover {
+        background: linear-gradient(135deg, #047857 0%, #059669 52%, #10b981 100%) !important;
+        transform: translateY(-1px);
+        box-shadow: 0 8px 18px rgba(5, 150, 105, 0.30) !important;
+      }
+      .st-key-sb_disc_full_wrap [data-testid="stButton"] button p,
+      .st-key-sb_disc_full_wrap [data-testid="stButton"] button span {
+        color: #ffffff !important;
+        font-size: 0.93rem !important;
+        font-weight: 800 !important;
+      }
+      /* ==================== 메인 상단 1줄 툴바 내 간결한 현재 유형 뱃지 ==================== */
+      .main-active-type-badge {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        min-height: 38px;
+        padding: 0.32rem 0.72rem;
+        border-radius: 9px;
+        border: 1.5px solid #bfdbfe;
+        background: #eff6ff;
+        color: #1e3a8a;
+        font-size: 0.84rem;
+        line-height: 1.25;
+        overflow: hidden;
+        white-space: nowrap;
+      }
+      .main-active-type-prefix {
+        font-size: 0.74rem;
+        font-weight: 700;
+        color: #475569;
+        flex-shrink: 0;
+      }
+      .main-active-type-value {
+        font-weight: 800;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
       }
       .preview-doc-id-mini {
         font-size: 0.72rem;
@@ -309,6 +540,7 @@ st.markdown(
           max-width: 100% !important;
           overflow-x: auto !important;
           -webkit-overflow-scrolling: touch !important;
+          touch-action: pan-x pan-y pinch-zoom !important;
         }
       }
       /* ==================== 좌측 작성툴 섹션 소제목(Expander) 세련된 컬러 포인트 ==================== */
@@ -1606,7 +1838,79 @@ def _generate_bundle_pdf_cached(
 @st.cache_data
 def _load_clauses_library_cached(file_mtime: float) -> dict[str, Any]:
     with CLAUSES_PATH.open("r", encoding="utf-8") as f:
-        return json.load(f)
+        return expand_clauses_library(json.load(f))
+
+
+# 2단계 상단 선택기: [1단계 부동산 유형 버튼] -> [2단계 거래 유형 드롭다운]
+PROPERTY_TYPE_GROUPS: list[dict[str, Any]] = [
+    {
+        "key": "nursing_home",
+        "label": "🏥 요양시설",
+        "deals": [("요양원 양도·양수", "nursing_home_transfer")],
+    },
+    {
+        "key": "apartment",
+        "label": "🏢 아파트",
+        "deals": [
+            ("매매", "apartment_sale"),
+            ("전세", "apartment_jeonse"),
+            ("월세", "apartment_wolse"),
+        ],
+    },
+    {
+        "key": "housing",
+        "label": "🏠 주택",
+        "deals": [
+            ("매매", "real_estate_sale"),
+            ("전세", "housing_jeonse"),
+            ("월세", "housing_wolse"),
+        ],
+    },
+    {
+        "key": "multi_family",
+        "label": "🏘️ 다가구주택",
+        "deals": [
+            ("매매", "multi_family_sale"),
+            ("전세", "multi_family_jeonse"),
+            ("월세", "multi_family_wolse"),
+        ],
+    },
+    {
+        "key": "officetel",
+        "label": "🏙️ 오피스텔",
+        "deals": [
+            ("매매", "officetel_sale"),
+            ("전세", "officetel_jeonse"),
+            ("월세", "officetel_wolse"),
+        ],
+    },
+    {
+        "key": "commercial",
+        "label": "🏪 상가",
+        "deals": [
+            ("매매", "commercial_sale"),
+            ("임대차(월세)", "commercial_lease"),
+            ("권리금 계약", "premium_rights"),
+        ],
+    },
+    {
+        "key": "land",
+        "label": "🌳 토지·농지",
+        "deals": [
+            ("토지 매매", "land_sale"),
+            ("농지 매매", "farmland_sale"),
+            ("토지·농지 임대차", "land_lease"),
+        ],
+    },
+]
+
+_CONTRACT_TYPE_TO_GROUP: dict[str, dict[str, Any]] = {
+    ctype: grp for grp in PROPERTY_TYPE_GROUPS for _, ctype in grp["deals"]
+}
+
+
+def _get_property_group(contract_type: str) -> dict[str, Any]:
+    return _CONTRACT_TYPE_TO_GROUP.get(contract_type, PROPERTY_TYPE_GROUPS[0])
 
 
 def load_clauses_library() -> dict[str, Any]:
@@ -1991,6 +2295,75 @@ def _sample_form_values(contract_type: str) -> dict[str, Any]:
                 "balance": 378_000_000,
             }
         )
+    elif contract_type in ("apartment_jeonse", "apartment_wolse"):
+        data.update(
+            {
+                "address": "경기도 남양주시 다산동 6123 다산자이아파트 203동 1402호",
+                "land_category": "대",
+                "land_share_ratio": "45210/48.2510",
+                "land_area": "48.25",
+                "building_structure": "철근콘크리트",
+                "building_use": "공동주택(아파트)",
+                "building_area": "84.9720",
+                "lease_part": "203동 1402호 전부",
+                "lease_area": "84.9720",
+                "deposit": 420_000_000 if contract_type == "apartment_jeonse" else 50_000_000,
+                "down_payment": 42_000_000 if contract_type == "apartment_jeonse" else 5_000_000,
+                "interim_payment": 0,
+                "balance": 378_000_000 if contract_type == "apartment_jeonse" else 45_000_000,
+                "monthly_rent": 0 if contract_type == "apartment_jeonse" else 1_400_000,
+                "monthly_rent_day": "" if contract_type == "apartment_jeonse" else "25",
+                "management_fee": 0 if contract_type == "apartment_jeonse" else 220_000,
+                "management_fee_note": "" if contract_type == "apartment_jeonse" else "아파트 관리규약 실비 정산",
+            }
+        )
+    elif contract_type in ("multi_family_sale", "multi_family_jeonse", "multi_family_wolse"):
+        data.update(
+            {
+                "address": "경기도 남양주시 평내동 574-2",
+                "land_category": "대",
+                "land_share_ratio": "",
+                "land_area": "215.40",
+                "building_structure": "철근콘크리트",
+                "building_use": "단독주택(다가구주택)",
+                "building_area": "396.80",
+                "lease_part": "다가구주택 건물 전부" if contract_type == "multi_family_sale" else "2층 202호 전부",
+                "lease_area": "396.80" if contract_type == "multi_family_sale" else "49.50",
+                "deposit": 1_250_000_000 if contract_type == "multi_family_sale" else (150_000_000 if contract_type == "multi_family_jeonse" else 20_000_000),
+                "down_payment": 125_000_000 if contract_type == "multi_family_sale" else (15_000_000 if contract_type == "multi_family_jeonse" else 2_000_000),
+                "loan_assumption": 350_000_000 if contract_type == "multi_family_sale" else 0,
+                "lease_deposit_assumption": 400_000_000 if contract_type == "multi_family_sale" else 0,
+                "interim_payment": 0,
+                "balance": 375_000_000 if contract_type == "multi_family_sale" else (135_000_000 if contract_type == "multi_family_jeonse" else 18_000_000),
+                "monthly_rent": 650_000 if contract_type == "multi_family_wolse" else 0,
+                "monthly_rent_day": "25" if contract_type == "multi_family_wolse" else "",
+                "management_fee": 70_000 if contract_type == "multi_family_wolse" else 0,
+                "management_fee_note": "공용전기·수도·청소 포함, 가스 별도" if contract_type == "multi_family_wolse" else "",
+            }
+        )
+    elif contract_type in ("officetel_sale", "officetel_jeonse", "officetel_wolse"):
+        data.update(
+            {
+                "address": "경기도 남양주시 다산중앙로 123 다산리버뷰오피스텔 805호",
+                "land_category": "대",
+                "land_share_ratio": "12450/18.60",
+                "land_area": "18.60",
+                "building_structure": "철근콘크리트",
+                "building_use": "업무시설(주거용 오피스텔)",
+                "building_area": "58.40",
+                "lease_part": "8층 805호 전부",
+                "lease_area": "29.85",
+                "deposit": 240_000_000 if contract_type == "officetel_sale" else (170_000_000 if contract_type == "officetel_jeonse" else 10_000_000),
+                "down_payment": 24_000_000 if contract_type == "officetel_sale" else (17_000_000 if contract_type == "officetel_jeonse" else 1_000_000),
+                "loan_assumption": 80_000_000 if contract_type == "officetel_sale" else 0,
+                "interim_payment": 0,
+                "balance": 136_000_000 if contract_type == "officetel_sale" else (153_000_000 if contract_type == "officetel_jeonse" else 9_000_000),
+                "monthly_rent": 750_000 if contract_type == "officetel_wolse" else 0,
+                "monthly_rent_day": "25" if contract_type == "officetel_wolse" else "",
+                "management_fee": 90_000 if contract_type == "officetel_wolse" else 0,
+                "management_fee_note": "관리규약 실비 정산" if contract_type == "officetel_wolse" else "",
+            }
+        )
     elif contract_type == "land_sale":
         data.update(
             {
@@ -2030,7 +2403,21 @@ def _sample_form_values(contract_type: str) -> dict[str, Any]:
 
 
 def _purge_old_widget_keys() -> None:
-    prefixes = ("f_", "d_", "chk_", "txt_", "var_", "_prev_bind_", "new_custom_clause_", "custom_edit_")
+    prefixes = (
+        "f_",
+        "d_",
+        "chk_",
+        "txt_",
+        "var_",
+        "_prev_bind_",
+        "new_custom_clause_",
+        "custom_edit_",
+        "_addr_srch_items_",
+        "_addr_srch_fb_",
+        "sb_ev_",
+        "dfull_",
+        "_dfull_last_form_",
+    )
     for k in list(st.session_state.keys()):
         if k.startswith(prefixes):
             del st.session_state[k]
@@ -2052,10 +2439,18 @@ def ensure_state_initialized() -> None:
         st.session_state["_disclosure_data"] = get_empty_disclosure_data(
             get_default_disclosure_type(c_type), c_type
         )
+    if "_disc_synced_contract_type" not in st.session_state:
+        st.session_state["_disc_synced_contract_type"] = st.session_state["contract_type"]
     if "preview_doc_mode" not in st.session_state:
         st.session_state["preview_doc_mode"] = "contract"
     if "rf_main_menu" not in st.session_state:
         st.session_state["rf_main_menu"] = "editor"
+    if "sb_prop_picker_open" not in st.session_state:
+        st.session_state["sb_prop_picker_open"] = False
+    if "sb_ev_picker_open" not in st.session_state:
+        st.session_state["sb_ev_picker_open"] = False
+    if "rf_disclosure_full_mode" not in st.session_state:
+        st.session_state["rf_disclosure_full_mode"] = False
     if "rf_view_mode" not in st.session_state:
         st.session_state["rf_view_mode"] = "split"
     if "_last_rendered_clauses" not in st.session_state:
@@ -2094,6 +2489,15 @@ def ensure_state_initialized() -> None:
         st.session_state["cam_step"] = 0
     if "captured_photos" not in st.session_state:
         st.session_state["captured_photos"] = []
+    if "contract_data" not in st.session_state:
+        st.session_state["contract_data"] = {
+            "contract_id": st.session_state["current_contract_id"],
+            "status": st.session_state["current_contract_status"],
+            "contract_type": st.session_state["contract_type"],
+            "form_data": dict(st.session_state["_form_data"]),
+            "disclosure_data": dict(st.session_state["_disclosure_data"]),
+            "rendered_clauses": list(st.session_state["_last_rendered_clauses"]),
+        }
     if "camera_mode_open" not in st.session_state:
         st.session_state["camera_mode_open"] = True
     if "_cam_just_saved_msg" not in st.session_state:
@@ -2225,6 +2629,7 @@ def start_new_contract(keep_type: bool = True) -> None:
     st.session_state["_form_data"] = _empty_form_values()
     cur_t = st.session_state.get("contract_type", "nursing_home_transfer") if keep_type else "nursing_home_transfer"
     st.session_state["_disclosure_data"] = get_empty_disclosure_data(get_default_disclosure_type(cur_t), cur_t)
+    st.session_state["_disc_synced_contract_type"] = cur_t
     st.session_state["current_contract_id"] = generate_contract_id()
     st.session_state["current_contract_status"] = "unsaved"
     st.session_state["_pending_blank_form_mode"] = True
@@ -2250,6 +2655,7 @@ def reset_form_to_empty() -> None:
     st.session_state["_form_data"] = _empty_form_values()
     cur_t = st.session_state.get("contract_type", "nursing_home_transfer")
     st.session_state["_disclosure_data"] = get_empty_disclosure_data(get_default_disclosure_type(cur_t), cur_t)
+    st.session_state["_disc_synced_contract_type"] = cur_t
     st.session_state["_pending_blank_form_mode"] = True
     st.session_state["custom_clauses_by_type"] = {}
     st.session_state["custom_clause_meta_by_type"] = {}
@@ -2267,6 +2673,7 @@ def apply_sample_to_form(contract_type: str) -> None:
     st.session_state["_disclosure_data"] = get_normal_preset_disclosure_data(
         get_default_disclosure_type(contract_type), contract_type
     )
+    st.session_state["_disc_synced_contract_type"] = contract_type
     st.session_state["_pending_blank_form_mode"] = False
     st.session_state["custom_clauses_by_type"] = {}
     st.session_state["custom_clause_meta_by_type"] = {}
@@ -2301,7 +2708,24 @@ def apply_loaded_payload(
     disc_merged = get_empty_disclosure_data(get_default_disclosure_type(contract_type), contract_type)
     if isinstance(payload.get("disclosure_data"), dict):
         disc_merged.update(payload["disclosure_data"])
+    sub_loaded = get_default_subtypes(contract_type)
+    if not str(disc_merged.get("housing_type") or "").strip():
+        disc_merged["housing_type"] = sub_loaded["housing_type"]
+    if not (disc_merged.get("nonres_uses") or []):
+        disc_merged["nonres_uses"] = list(sub_loaded["nonres_uses"])
+    if "evidence_other_checked" not in (payload.get("disclosure_data") or {}):
+        disc_merged["evidence_other_checked"] = bool(str(disc_merged.get("evidence_other") or "").strip())
     st.session_state["_disclosure_data"] = disc_merged
+    st.session_state["_disc_synced_contract_type"] = contract_type
+    st.session_state["rf_disclosure_full_mode"] = False
+    st.session_state["contract_data"] = {
+        "contract_id": contract_id,
+        "status": status,
+        "contract_type": contract_type,
+        "form_data": dict(merged),
+        "disclosure_data": dict(disc_merged),
+        "rendered_clauses": [],
+    }
     st.session_state["current_contract_id"] = contract_id
     st.session_state["current_contract_status"] = status
     st.session_state["contract_type"] = contract_type
@@ -2334,6 +2758,126 @@ def _dkey(field: str, default: Any = "") -> str:
         disc = st.session_state.get("_disclosure_data", {})
         st.session_state[key] = disc.get(field, default)
     return key
+
+
+def _fmt_id_on_change(field: str, wkey: str) -> None:
+    """주민(사업자)번호 입력 완료 시 자리수(13자리/10자리)에 맞게 하이픈을 자동 포맷팅한다."""
+    formatted = party_helpers.format_korean_id_number(st.session_state.get(wkey, ""))
+    st.session_state[wkey] = formatted
+    if isinstance(st.session_state.get("_form_data"), dict):
+        st.session_state["_form_data"][field] = formatted
+
+
+def _fmt_phone_on_change(field: str, wkey: str) -> None:
+    """전화번호 입력 완료 시 서울(02)·휴대폰·지역번호·대표번호(1588 등) 하이픈을 자동 포맷팅한다."""
+    formatted = party_helpers.format_korean_phone(st.session_state.get(wkey, ""))
+    st.session_state[wkey] = formatted
+    if isinstance(st.session_state.get("_form_data"), dict):
+        st.session_state["_form_data"][field] = formatted
+
+
+def _get_secret_safe(key_name: str) -> str:
+    try:
+        return str(st.secrets.get(key_name, "") or "").strip()
+    except Exception:
+        return ""
+
+
+def _trigger_road_address_search(field: str, wkey: str) -> None:
+    """지번/도로명 키워드로 공식 도로명주소를 조회하고, 결과가 1건이면 즉시 입력란을 교체한다."""
+    query = str(st.session_state.get(wkey, "") or "").strip()
+    res = party_helpers.search_road_addresses(
+        query=query,
+        vworld_key=_get_secret_safe("VWORLD_API_KEY"),
+        data_go_kr_key=_get_secret_safe("DATA_GO_KR_API_KEY"),
+        juso_key=_get_secret_safe("JUSO_API_KEY"),
+    )
+    srch_key = f"_addr_srch_items_{field}"
+    fb_key = f"_addr_srch_fb_{field}"
+    if not res.get("ok"):
+        st.session_state[srch_key] = []
+        st.session_state[fb_key] = ("warning", res.get("error", "도로명주소를 찾지 못했습니다."))
+        return
+
+    items: list[dict[str, str]] = res.get("items") or []
+    if len(items) == 1:
+        chosen = items[0]
+        new_val = chosen["full_value"]
+        st.session_state[wkey] = new_val
+        if isinstance(st.session_state.get("_form_data"), dict):
+            st.session_state["_form_data"][field] = new_val
+        st.session_state[srch_key] = []
+        jibun_note = f" (지번: {chosen['jibun_addr']})" if chosen.get("jibun_addr") else ""
+        st.session_state[fb_key] = (
+            "success",
+            f"✅ 도로명주소 자동 변환 완료{jibun_note} — 동·호수 등 상세주소를 뒤에 이어서 입력하세요.",
+        )
+    else:
+        st.session_state[srch_key] = items
+        st.session_state[fb_key] = ("info", f"총 {len(items)}건이 검색되었습니다. 아래 목록에서 도로명주소를 선택하세요.")
+
+
+def _apply_selected_road_address(field: str, wkey: str, sel_key: str) -> None:
+    """검색 결과 드롭다운에서 선택한 공식 도로명주소를 입력란에 반영한다."""
+    items: list[dict[str, str]] = st.session_state.get(f"_addr_srch_items_{field}") or []
+    chosen_idx = st.session_state.get(sel_key)
+    if isinstance(chosen_idx, int) and 0 <= chosen_idx < len(items):
+        chosen = items[chosen_idx]
+        new_val = chosen["full_value"]
+        st.session_state[wkey] = new_val
+        if isinstance(st.session_state.get("_form_data"), dict):
+            st.session_state["_form_data"][field] = new_val
+        st.session_state[f"_addr_srch_items_{field}"] = []
+        st.session_state[f"_addr_srch_fb_{field}"] = (
+            "success",
+            "✅ 선택한 도로명주소가 적용되었습니다 — 동·호수 등 상세주소를 뒤에 이어서 입력하세요.",
+        )
+
+
+def _render_address_with_road_search(
+    label: str,
+    field: str,
+    live_form: dict[str, Any],
+    placeholder: str = "지번(예: 남양주시 평내동 574-2) 또는 도로명 입력 후 검색",
+) -> None:
+    """주소 입력란 + [🔍 도로명주소 검색] 버튼 + 다건 선택 드롭다운을 렌더링한다."""
+    wkey = _wkey(field)
+    nonce = st.session_state["_form_nonce"]
+    ac_in, ac_btn = st.columns([2.55, 1.35], gap="small", vertical_alignment="bottom")
+    with ac_in:
+        live_form[field] = st.text_input(label, key=wkey, placeholder=placeholder)
+    with ac_btn:
+        st.button(
+            "🔍 도로명주소 검색",
+            key=f"btn_road_{nonce}_{field}",
+            on_click=_trigger_road_address_search,
+            args=(field, wkey),
+            use_container_width=True,
+            help="지번주소나 도로명 키워드를 입력한 뒤 누르면 공식 도로명주소로 자동 변환합니다.",
+        )
+
+    srch_items: list[dict[str, str]] = st.session_state.get(f"_addr_srch_items_{field}") or []
+    if srch_items:
+        sel_key = f"sel_road_{nonce}_{field}"
+        opts: list[int | None] = [None] + list(range(len(srch_items)))
+        st.selectbox(
+            f"{label} 검색 결과 선택",
+            options=opts,
+            format_func=lambda idx: "▼ 적용할 공식 도로명주소를 선택하세요" if idx is None else srch_items[idx]["label"],
+            key=sel_key,
+            on_change=_apply_selected_road_address,
+            args=(field, wkey, sel_key),
+            label_visibility="collapsed",
+        )
+
+    fb = st.session_state.get(f"_addr_srch_fb_{field}")
+    if isinstance(fb, tuple) and len(fb) == 2 and fb[1]:
+        if fb[0] == "success":
+            st.caption(fb[1])
+        elif fb[0] == "warning":
+            st.warning(fb[1])
+        else:
+            st.caption(f"ℹ️ {fb[1]}")
 
 
 def _capture_current_clause_state(contract_type: str, type_cfg: dict[str, Any]) -> dict[str, Any]:
@@ -2426,22 +2970,305 @@ def _field_display_name(field: str, p1_role: str, p2_role: str) -> str:
     return labels.get(field, field)
 
 
+@st.dialog("📱 스마트폰·PC 앱 설치 (QR코드)", width="medium")
+def _open_qr_install_dialog() -> None:
+    """현재 REALTY FLOW 웹앱 주소의 QR코드를 생성해 스마트폰·PC 바로가기 설치를 안내한다."""
+    detected_url = app_branding.DEFAULT_DEPLOYED_APP_URL
+    try:
+        hdrs = getattr(st, "context", None)
+        if hdrs is not None and hasattr(hdrs, "headers"):
+            host = str(hdrs.headers.get("Host") or hdrs.headers.get("host") or "").strip()
+            if host and "localhost" not in host and "127.0.0.1" not in host:
+                proto = str(hdrs.headers.get("X-Forwarded-Proto") or "https").strip()
+                detected_url = f"{proto}://{host}/"
+    except Exception:
+        pass
+
+    app_url = st.text_input(
+        "접속 웹앱 주소 (URL)",
+        value=detected_url,
+        key="qr_install_url_input",
+        help="스마트폰 카메라로 스캔할 웹앱 주소입니다. 필요 시 다른 주소로 바꿀 수 있습니다.",
+    ).strip() or app_branding.DEFAULT_DEPLOYED_APP_URL
+
+    qr_png = app_branding.generate_qr_code_png(app_url)
+    c_img, c_guide = st.columns([1.0, 1.25], gap="medium")
+    with c_img:
+        st.image(qr_png, caption="스마트폰 카메라로 스캔하세요", use_container_width=True)
+        st.link_button("🌐 새 탭에서 열기", app_url, use_container_width=True)
+    with c_guide:
+        st.markdown(
+            """
+            **📲 스마트폰 홈 화면에 앱처럼 설치하기**
+            1. 스마트폰 **기본 카메라**로 좌측 QR코드를 비춰 접속합니다.
+            2. **아이폰 (Safari)**: 하단 공유 버튼(`□↑`) → **`홈 화면에 추가`**
+            3. **안드로이드 (Chrome)**: 우측 상단 `⋮` → **`앱 설치`** 또는 **`홈 화면에 추가`**
+
+            **💻 PC 바탕화면 바로가기 설치**
+            - Chrome / Edge 주소창 우측 설치 아이콘(`⊕`) 클릭 → **`REALTY FLOW 앱 설치`**
+            """
+        )
+        st.caption(f"아이콘 파일: `realty_flow_icon.png` (1024×1024 고해상도 자동 적용)")
+
+
 def render_sidebar_control_center(
     clauses_lib: dict[str, Any],
     configured_password: str,
 ) -> tuple[str, Any, str, str, bool, bool]:
-    """좌측 사이드바 공통 컨트롤 센터 (① 메인 메뉴 3개 · ② 문서 다운로드 · ③ 인쇄·화면 설정)."""
+    """좌측 사이드바 공통 컨트롤 센터 (① 메인 메뉴 + 대형 부동산 유형 선택 · ② 문서 다운로드 · ③ 인쇄·화면 설정)."""
+    def _toggle_sb_prop_picker() -> None:
+        st.session_state["sb_prop_picker_open"] = not bool(
+            st.session_state.get("sb_prop_picker_open", False)
+        )
+
+    def _on_sb_prop_group_change() -> None:
+        new_grp_key = st.session_state.get("sb_prop_grp_sel")
+        cur_ct = st.session_state.get("contract_type", "nursing_home_transfer")
+        cur_grp = _get_property_group(cur_ct)
+        if not new_grp_key or cur_grp["key"] == new_grp_key:
+            return
+        cur_deal_label = next((lbl for lbl, ct in cur_grp["deals"] if ct == cur_ct), "")
+        target_grp = next((g for g in PROPERTY_TYPE_GROUPS if g["key"] == new_grp_key), PROPERTY_TYPE_GROUPS[0])
+        matched_ct = next((ct for lbl, ct in target_grp["deals"] if lbl == cur_deal_label), target_grp["deals"][0][1])
+        st.session_state["contract_type"] = matched_ct
+        st.session_state[f"sb_deal_sel_{target_grp['key']}"] = matched_ct
+        st.session_state["rf_main_menu"] = "editor"
+
+    def _on_sb_deal_change(sel_widget_key: str) -> None:
+        chosen = st.session_state.get(sel_widget_key)
+        if chosen and chosen in CONTRACT_TYPE_META:
+            st.session_state["contract_type"] = chosen
+            st.session_state["rf_main_menu"] = "editor"
+
+    sb_ev_docs_all = [
+        "등기권리증",
+        "등기사항증명서",
+        "신탁원부",
+        "토지대장",
+        "건축물대장",
+        "지적도",
+        "임야도",
+        "토지이용계획확인서",
+        "확정일자 부여현황",
+        "전입세대확인서",
+        "국세납세증명서",
+        "지방세납세증명서",
+    ]
+    sb_ev_quick_docs = ["등기사항증명서", "토지대장", "건축물대장", "토지이용계획확인서"]
+
+    def _toggle_sb_ev_picker() -> None:
+        st.session_state["sb_ev_picker_open"] = not bool(
+            st.session_state.get("sb_ev_picker_open", False)
+        )
+
+    def _open_disclosure_full_mode() -> None:
+        st.session_state["rf_main_menu"] = "editor"
+        st.session_state["rf_disclosure_full_mode"] = True
+        st.session_state["preview_doc_mode"] = "disclosure"
+        st.session_state["_saved_preview_doc_mode"] = "disclosure"
+
+    def _open_contract_editor_mode() -> None:
+        st.session_state["rf_main_menu"] = "editor"
+        st.session_state["rf_disclosure_full_mode"] = False
+
+    def _sync_sb_ev_to_disclosure(nonce_val: int) -> None:
+        cur_disc = dict(st.session_state.get("_disclosure_data") or {})
+        selected_docs = [
+            doc_name
+            for idx, doc_name in enumerate(sb_ev_docs_all)
+            if bool(st.session_state.get(f"sb_ev_chk_{nonce_val}_{idx}", False))
+        ]
+        other_checked = bool(st.session_state.get(f"sb_ev_other_chk_{nonce_val}", False))
+        other_txt = str(st.session_state.get(f"sb_ev_other_txt_{nonce_val}", cur_disc.get("evidence_other", "")) or "")
+        req_note = str(st.session_state.get(f"sb_ev_req_note_{nonce_val}", cur_disc.get("material_request_note", "")) or "")
+
+        cur_disc["evidence_docs"] = selected_docs
+        cur_disc["evidence_other_checked"] = other_checked
+        cur_disc["evidence_other"] = other_txt if other_checked else ""
+        cur_disc["material_request_note"] = req_note
+        st.session_state["_disclosure_data"] = cur_disc
+        st.session_state[f"d_{nonce_val}_evidence_docs"] = list(selected_docs)
+        st.session_state[f"d_{nonce_val}_evidence_other"] = cur_disc["evidence_other"]
+        st.session_state[f"d_{nonce_val}_material_request_note"] = req_note
+
+    def _toggle_sb_ev_quick(nonce_val: int) -> None:
+        cur_disc = dict(st.session_state.get("_disclosure_data") or {})
+        cur_set = set(cur_disc.get("evidence_docs") or [])
+        all_quick_checked = all(d in cur_set for d in sb_ev_quick_docs)
+        if all_quick_checked:
+            new_docs = [d for d in sb_ev_docs_all if d in cur_set and d not in sb_ev_quick_docs]
+        else:
+            new_docs = [d for d in sb_ev_docs_all if (d in cur_set) or (d in sb_ev_quick_docs)]
+        cur_disc["evidence_docs"] = new_docs
+        st.session_state["_disclosure_data"] = cur_disc
+        st.session_state[f"d_{nonce_val}_evidence_docs"] = list(new_docs)
+        for idx, doc_name in enumerate(sb_ev_docs_all):
+            st.session_state[f"sb_ev_chk_{nonce_val}_{idx}"] = doc_name in new_docs
+
     with st.sidebar:
         st.markdown("### ◆ REALTY FLOW")
 
-        # ① 메인 메뉴 3개
+        # ① 메인 메뉴 + 대형 럭셔리 '부동산 유형 선택' 버튼 (접힘 기본, 클릭 시 2단계 드롭다운 펼침)
         cur_menu = st.session_state.get("rf_main_menu", "editor")
-        menu_items = [
-            ("editor", "📝 계약서 작성"),
+        is_disc_full_mode = bool(st.session_state.get("rf_disclosure_full_mode", False))
+        st.button(
+            "📝 계약서 작성",
+            key="sb_nav_editor",
+            type="primary" if (cur_menu == "editor" and not is_disc_full_mode) else "secondary",
+            use_container_width=True,
+            on_click=_open_contract_editor_mode,
+        )
+
+        cur_ct = st.session_state.get("contract_type", "nursing_home_transfer")
+        if cur_ct not in CONTRACT_TYPE_META:
+            cur_ct = "nursing_home_transfer"
+            st.session_state["contract_type"] = cur_ct
+        cur_grp = _get_property_group(cur_ct)
+        cur_deal_label = next((lbl for lbl, ct in cur_grp["deals"] if ct == cur_ct), cur_grp["deals"][0][0])
+        is_picker_open = bool(st.session_state.get("sb_prop_picker_open", False))
+
+        with st.container(key="sb_prop_hero_wrap"):
+            st.button(
+                f"🏢 부동산 유형 선택  {'▴' if is_picker_open else '▾'}",
+                key="sb_btn_prop_hero",
+                use_container_width=True,
+                on_click=_toggle_sb_prop_picker,
+                help="클릭하여 1단계 부동산 유형과 2단계 거래 유형을 선택하세요.",
+            )
+            st.markdown(
+                f'<div class="sb-prop-current-pill">'
+                f'<span class="sb-prop-pill-k">현재</span>'
+                f'<span class="sb-prop-pill-v">{html.escape(cur_grp["label"])} · {html.escape(cur_deal_label)}</span>'
+                f'</div>',
+                unsafe_allow_html=True,
+            )
+
+        if is_picker_open:
+            group_options = [g["key"] for g in PROPERTY_TYPE_GROUPS]
+            group_label_map = {g["key"]: g["label"] for g in PROPERTY_TYPE_GROUPS}
+            # 저장된 계약서 불러오기 등 외부 변경 시 1단계·2단계 드롭다운 자동 동기화
+            if st.session_state.get("sb_prop_grp_sel") != cur_grp["key"]:
+                st.session_state["sb_prop_grp_sel"] = cur_grp["key"]
+
+            deal_pairs = cur_grp["deals"]
+            deal_options = [ct for _, ct in deal_pairs]
+            deal_only_map = {ct: lbl for lbl, ct in deal_pairs}
+            sb_deal_key = f"sb_deal_sel_{cur_grp['key']}"
+            if st.session_state.get(sb_deal_key) != cur_ct:
+                st.session_state[sb_deal_key] = cur_ct if cur_ct in deal_options else deal_options[0]
+
+            with st.container(key="sb_prop_panel"):
+                st.selectbox(
+                    "1단계 · 부동산 유형",
+                    options=group_options,
+                    format_func=lambda gk: group_label_map.get(gk, gk),
+                    key="sb_prop_grp_sel",
+                    on_change=_on_sb_prop_group_change,
+                )
+                st.selectbox(
+                    "2단계 · 거래 유형",
+                    options=deal_options,
+                    format_func=lambda ct: deal_only_map.get(ct, ct),
+                    key=sb_deal_key,
+                    on_change=_on_sb_deal_change,
+                    args=(sb_deal_key,),
+                )
+
+        # 확인·설명 근거자료 체크 하위메뉴 (기본 접힘 · 클릭 시 13종 체크박스 + 자료요구 사항 펼침)
+        nonce_sb = int(st.session_state.get("_form_nonce", 0))
+        disc_sb = st.session_state.get("_disclosure_data") or {}
+        cur_ev_docs = list(disc_sb.get("evidence_docs") or [])
+        cur_ev_other_txt = str(disc_sb.get("evidence_other") or "")
+        cur_ev_other_chk = bool(disc_sb.get("evidence_other_checked")) if "evidence_other_checked" in disc_sb else bool(cur_ev_other_txt.strip())
+        cur_req_note = str(disc_sb.get("material_request_note") or "")
+        ev_checked_cnt = len(set(cur_ev_docs) & set(sb_ev_docs_all)) + (1 if cur_ev_other_chk else 0)
+        is_ev_open = bool(st.session_state.get("sb_ev_picker_open", False))
+
+        with st.container(key="sb_ev_toggle_wrap"):
+            cnt_suffix = f" ({ev_checked_cnt})" if ev_checked_cnt > 0 else ""
+            st.button(
+                f"📋 확인·설명 근거자료 체크{cnt_suffix}  {'▴' if is_ev_open else '▾'}",
+                key="sb_btn_ev_toggle",
+                use_container_width=True,
+                on_click=_toggle_sb_ev_picker,
+                help="클릭하여 확인·설명서 상단 '확인·설명 근거자료(13종)'와 자료요구 사항을 체크·입력하세요.",
+            )
+
+        if is_ev_open:
+            # 외부(Section ⑥·프리셋·불러오기) 변경분 자동 동기화
+            for idx, doc_name in enumerate(sb_ev_docs_all):
+                ck_k = f"sb_ev_chk_{nonce_sb}_{idx}"
+                want_v = doc_name in cur_ev_docs
+                if st.session_state.get(ck_k) != want_v:
+                    st.session_state[ck_k] = want_v
+            oth_chk_k = f"sb_ev_other_chk_{nonce_sb}"
+            if st.session_state.get(oth_chk_k) != cur_ev_other_chk:
+                st.session_state[oth_chk_k] = cur_ev_other_chk
+            oth_txt_k = f"sb_ev_other_txt_{nonce_sb}"
+            if st.session_state.get(oth_txt_k) != cur_ev_other_txt:
+                st.session_state[oth_txt_k] = cur_ev_other_txt
+            req_note_k = f"sb_ev_req_note_{nonce_sb}"
+            if st.session_state.get(req_note_k) != cur_req_note:
+                st.session_state[req_note_k] = cur_req_note
+
+            all_quick_on = all(d in cur_ev_docs for d in sb_ev_quick_docs)
+            with st.container(key="sb_ev_panel"):
+                st.button(
+                    "⬜ 빠른 선택 해제 (필수 4종)" if all_quick_on else "⚡ 빠른 선택 (필수 4종)",
+                    key=f"sb_ev_quick_btn_{nonce_sb}",
+                    type="secondary" if all_quick_on else "primary",
+                    use_container_width=True,
+                    on_click=_toggle_sb_ev_quick,
+                    args=(nonce_sb,),
+                    help="등기사항증명서·토지대장·건축물대장·토지이용계획확인서 4종을 한 번에 체크/해제합니다.",
+                )
+                ev_col1, ev_col2 = st.columns(2, gap="small")
+                for idx, doc_name in enumerate(sb_ev_docs_all):
+                    target_col = ev_col1 if idx % 2 == 0 else ev_col2
+                    with target_col:
+                        st.checkbox(
+                            doc_name,
+                            key=f"sb_ev_chk_{nonce_sb}_{idx}",
+                            on_change=_sync_sb_ev_to_disclosure,
+                            args=(nonce_sb,),
+                        )
+                st.checkbox(
+                    "그 밖의 자료",
+                    key=oth_chk_k,
+                    on_change=_sync_sb_ev_to_disclosure,
+                    args=(nonce_sb,),
+                )
+                if st.session_state.get(oth_chk_k, False):
+                    st.text_input(
+                        "그 밖의 자료 내용",
+                        key=oth_txt_k,
+                        placeholder="예: 장기요양기관 지정서, 임대차계약서 사본",
+                        on_change=_sync_sb_ev_to_disclosure,
+                        args=(nonce_sb,),
+                        label_visibility="collapsed",
+                    )
+                st.text_input(
+                    "대상물건의 상태에 관한 자료요구 사항",
+                    key=req_note_k,
+                    placeholder="예: 매도인(임대인)에게 시설물 상태 및 하자 여부 자료 요구함",
+                    on_change=_sync_sb_ev_to_disclosure,
+                    args=(nonce_sb,),
+                )
+
+        # 확인·설명서 전체 항목 체크 전용 버튼 (클릭 시 전체 편집 화면 + 우측 확인·설명서 미리보기 연동)
+        with st.container(key="sb_disc_full_wrap"):
+            st.button(
+                "📝 확인·설명서 전체 항목 체크",
+                key="sb_btn_disc_full_mode",
+                use_container_width=True,
+                on_click=_open_disclosure_full_mode,
+                help="중개대상물 확인·설명서의 모든 항목을 섹션별로 체크·입력하고 우측 미리보기로 즉시 확인합니다.",
+            )
+
+        for m_key, m_label in (
             ("archive", "📂 저장된 계약서함"),
             ("law", "⚖️ 법령·판례 조회"),
-        ]
-        for m_key, m_label in menu_items:
+        ):
             if st.button(
                 m_label,
                 key=f"sb_nav_{m_key}",
@@ -2457,6 +3284,17 @@ def render_sidebar_control_center(
         # ② 문서 다운로드 슬롯 (계약서 작성 화면에서 실시간 PDF/Word 버튼이 채워짐)
         st.markdown("#### 🖨️ 문서 다운로드")
         sidebar_dl_slot = st.container()
+
+        st.markdown("---")
+
+        # 스마트폰·PC 앱 설치(QR) 전용 버튼
+        if st.button(
+            "📱 스마트폰·PC 앱 설치 (QR)",
+            key="sb_btn_qr_install",
+            use_container_width=True,
+            help="스마트폰 카메라로 스캔해 홈 화면 앱처럼 설치할 수 있는 QR코드를 띄웁니다.",
+        ):
+            _open_qr_install_dialog()
 
         st.markdown("---")
 
@@ -3000,6 +3838,39 @@ def render_clause_selector(
         horizontal=True,
         key=filter_key,
     )
+
+    # 기본 특약 전체 적용 / 전체 해제 원클릭 바
+    def _apply_all_standard_presets(c_type: str, n_cur: int, c_ids: list[str], f_key: str) -> None:
+        for _cid in c_ids:
+            st.session_state[f"chk_{n_cur}_{c_type}_{_cid}"] = True
+        st.session_state[f_key] = "전체"
+
+    def _uncheck_all_standard_presets(c_type: str, n_cur: int, c_ids: list[str]) -> None:
+        for _cid in c_ids:
+            st.session_state[f"chk_{n_cur}_{c_type}_{_cid}"] = False
+
+    preset_ids = [c["id"] for c in clauses_def]
+    if preset_ids:
+        pa_col1, pa_col2 = st.columns([1.45, 1.0], gap="small")
+        with pa_col1:
+            st.button(
+                f"✅ 기본 특약 전체 적용 ({len(preset_ids)}개 항)",
+                key=f"btn_apply_all_std_{nonce}_{contract_type}",
+                type="primary",
+                use_container_width=True,
+                on_click=_apply_all_standard_presets,
+                args=(contract_type, nonce, preset_ids, filter_key),
+                help="현재 물건·거래 유형의 표준 추천 특약을 한 번에 모두 체크해 계약서에 반영합니다.",
+            )
+        with pa_col2:
+            st.button(
+                "⬜ 추천 특약 전체 해제",
+                key=f"btn_clear_all_std_{nonce}_{contract_type}",
+                use_container_width=True,
+                on_click=_uncheck_all_standard_presets,
+                args=(contract_type, nonce, preset_ids),
+                help="체크된 추천 특약을 모두 해제하고 원하는 항목만 선택합니다.",
+            )
 
     # 2) 필터링된 체크박스 라이브러리 렌더링 + 전체 체크 항목 텍스트 실시간 해석
     resolved_presets: dict[str, str] = {}
@@ -3548,6 +4419,21 @@ def render_disclosure_editor(
         or get_empty_disclosure_data(auto_disc_type, selected_type)
     )
 
+    # 부동산·거래 유형 변경 시 확인·설명서 상단 유형 체크박스(주택 유형·비주거 용도·기본 요율) 즉시 자동 동기화
+    if st.session_state.get("_disc_synced_contract_type") != selected_type:
+        sub_auto = get_default_subtypes(selected_type)
+        nonce_cur = st.session_state.get("_form_nonce", 0)
+        disc_state["housing_type"] = sub_auto["housing_type"]
+        disc_state["nonres_uses"] = list(sub_auto["nonres_uses"])
+        st.session_state[f"d_{nonce_cur}_housing_type"] = sub_auto["housing_type"]
+        st.session_state[f"d_{nonce_cur}_nonres_uses"] = list(sub_auto["nonres_uses"])
+        default_rate = 0.4 if auto_disc_type == "residential" else 0.9
+        if float(disc_state.get("fee_rate_pct") or 0.0) in (0.0, 0.4, 0.9):
+            disc_state["fee_rate_pct"] = default_rate
+            st.session_state[f"d_{nonce_cur}_fee_rate_pct"] = default_rate
+        st.session_state["_disclosure_data"] = dict(disc_state)
+        st.session_state["_disc_synced_contract_type"] = selected_type
+
     override_opt = str(disc_state.get("disclosure_type_override") or "auto")
     active_disc_type = override_opt if override_opt in DISCLOSURE_TYPE_META else auto_disc_type
     active_meta = DISCLOSURE_TYPE_META[active_disc_type]
@@ -3677,15 +4563,14 @@ def render_disclosure_editor(
         with tab_basic:
             if active_disc_type == "residential":
                 ht_opts = ["", "단독주택", "공동주택", "주거용 오피스텔"]
-                cur_ht = disc_state.get("housing_type", "")
-                if cur_ht not in ht_opts:
-                    cur_ht = ""
+                ht_key = _dkey("housing_type", "")
+                if st.session_state.get(ht_key) not in ht_opts:
+                    st.session_state[ht_key] = ""
                 disc_state["housing_type"] = st.selectbox(
                     "주택 유형",
                     options=ht_opts,
-                    index=ht_opts.index(cur_ht),
                     format_func=lambda x: x or "(선택 안 함)",
-                    key=_dkey("housing_type", ""),
+                    key=ht_key,
                 )
             elif active_disc_type == "non_residential":
                 disc_state["nonres_uses"] = st.multiselect(
@@ -3703,9 +4588,11 @@ def render_disclosure_editor(
                 "지적도",
                 "임야도",
                 "토지이용계획확인서",
+                "확정일자 부여현황",
+                "전입세대확인서",
+                "국세납세증명서",
+                "지방세납세증명서",
             ]
-            if active_disc_type == "residential":
-                ev_options.extend(["확정일자 부여현황", "전입세대확인서", "국세납세증명서", "지방세납세증명서"])
             disc_state["evidence_docs"] = st.multiselect(
                 "확인·설명 근거자료 등",
                 options=ev_options,
@@ -3713,9 +4600,13 @@ def render_disclosure_editor(
             )
             ev1, ev2 = st.columns(2)
             with ev1:
-                disc_state["evidence_other"] = st.text_input(
+                prev_ev_other = str(disc_state.get("evidence_other") or "")
+                new_ev_other = st.text_input(
                     "그 밖의 근거자료", key=_dkey("evidence_other", ""), placeholder="예: 장기요양기관 지정서"
                 )
+                disc_state["evidence_other"] = new_ev_other
+                if new_ev_other != prev_ev_other:
+                    disc_state["evidence_other_checked"] = bool(new_ev_other.strip())
             with ev2:
                 disc_state["material_request_note"] = st.text_input(
                     "대상물건 상태 자료요구 사항",
@@ -4174,6 +5065,9 @@ def main() -> None:
     ) = render_sidebar_control_center(clauses_lib, configured_password)
     inject_font_scale_css(ui_font_scale)
 
+    # 앱 아이콘·PWA 메타 태그(<head>) 삽입
+    app_branding.inject_pwa_head_meta(APP_ICON_PATH)
+
     # 초슬림 네이비 타이틀 배너 (세로 공간 극대화)
     st.markdown(
         """
@@ -4204,61 +5098,19 @@ def main() -> None:
         return
 
     # ==================== 메인 뷰: 📝 계약서 작성 ====================
-    type_keys = get_ordered_type_keys(clauses_lib)
-    type_labels = {k: clauses_lib[k]["label"] for k in type_keys}
     active_type_key = st.session_state.get("contract_type", "nursing_home_transfer")
     if active_type_key not in CONTRACT_TYPE_THEMES:
         active_type_key = "nursing_home_transfer"
+        st.session_state["contract_type"] = active_type_key
+    selected_type = active_type_key
     theme = CONTRACT_TYPE_THEMES[active_type_key]
-
-    # 선택된 계약 유형에 따른 컴팩트 드롭다운 테마 CSS
-    st.markdown(
-        f"""
-        <style>
-          .st-key-contract_type [data-baseweb="select"] > div {{
-            border: 2px solid {theme['primary']} !important;
-            border-radius: 9px !important;
-            background-color: {theme['soft_bg']} !important;
-            min-height: 44px !important;
-            padding: 2px 8px !important;
-            cursor: pointer !important;
-            transition: all 0.15s ease !important;
-          }}
-          .st-key-contract_type [data-baseweb="select"] > div:hover {{
-            border-color: {theme['hover']} !important;
-            background-color: #ffffff !important;
-          }}
-          .st-key-contract_type [data-baseweb="select"] span,
-          .st-key-contract_type [data-baseweb="select"] div[value],
-          .st-key-contract_type [data-baseweb="select"] input {{
-            font-size: 15px !important;
-            font-weight: 800 !important;
-            color: {theme['primary']} !important;
-            letter-spacing: -0.01em !important;
-          }}
-          .st-key-contract_type [data-baseweb="select"] svg {{
-            background-color: {theme['primary']} !important;
-            color: #ffffff !important;
-            fill: #ffffff !important;
-            width: 26px !important;
-            height: 26px !important;
-            padding: 4px !important;
-            border-radius: 7px !important;
-          }}
-          @media (max-width: 768px) {{
-            .st-key-contract_type [data-baseweb="select"] span,
-            .st-key-contract_type [data-baseweb="select"] div[value],
-            .st-key-contract_type [data-baseweb="select"] input {{
-              font-size: 15.5px !important;
-            }}
-          }}
-        </style>
-        """,
-        unsafe_allow_html=True,
+    active_prop_group = _get_property_group(active_type_key)
+    active_deal_label = next(
+        (lbl for lbl, ct in active_prop_group["deals"] if ct == active_type_key),
+        active_prop_group["deals"][0][0],
     )
 
-    # ==================== 초슬림 1줄 컨트롤 바 ====================
-    # [+ 새 계약서] + 계약 유형 선택 + [예시] [초기화] + 보기 모드 전환 (좌우 분할 / 입력 집중 / 문서 전체 보기)
+    # ==================== 상단 초슬림 1줄 컨트롤 바 ====================
     def _set_view_mode(target_mode: str) -> None:
         st.session_state["rf_view_mode"] = target_mode
 
@@ -4267,10 +5119,20 @@ def main() -> None:
         active_view_mode = "split"
 
     with st.container(key="top_slim_bar"):
-        c_new, c_type, c_sample, c_reset, c_v_split, c_v_in, c_v_pre = st.columns(
-            [1.05, 2.35, 0.72, 0.82, 1.05, 1.05, 1.2],
+        c_badge, c_new, c_sample, c_reset, c_v_split, c_v_in, c_v_pre = st.columns(
+            [2.15, 1.0, 0.72, 0.82, 1.02, 1.02, 1.22],
             gap="small",
+            vertical_alignment="center",
         )
+        with c_badge:
+            st.markdown(
+                f'<div class="main-active-type-badge" style="border-color:{theme["primary"]}55;'
+                f'background:{theme["soft_bg"]};color:{theme["primary"]};">'
+                f'<span class="main-active-type-prefix">현재 작성 중:</span>'
+                f'<span class="main-active-type-value">{html.escape(active_prop_group["label"])} · {html.escape(active_deal_label)}</span>'
+                f'</div>',
+                unsafe_allow_html=True,
+            )
         with c_new:
             if st.button(
                 "➕ 새 계약서",
@@ -4280,14 +5142,6 @@ def main() -> None:
             ):
                 start_new_contract(keep_type=True)
                 st.rerun()
-        with c_type:
-            selected_type = st.selectbox(
-                "계약 유형 선택",
-                options=type_keys,
-                format_func=lambda k: type_labels[k],
-                key="contract_type",
-                label_visibility="collapsed",
-            )
         with c_sample:
             if st.button("📋 예시", key="btn_top_sample", use_container_width=True, help="선택한 계약 유형의 예시 데이터를 채웁니다."):
                 apply_sample_to_form(selected_type)
@@ -4338,11 +5192,276 @@ def main() -> None:
     current_status = st.session_state.get("current_contract_status", "unsaved")
 
     live_form: dict[str, Any] = dict(st.session_state["_form_data"])
+    is_disclosure_full_mode = bool(st.session_state.get("rf_disclosure_full_mode", False))
 
     # ==================== 좌측 입력 영역(45%) / 우측 문서 미리보기 전용(55%) ====================
     workspace_box = st.container(key="workspace_split")
     with workspace_box:
         col_form, col_preview = st.columns([4.5, 5.5], gap="medium")
+
+    def _finalize_and_render_preview(
+        final_live_form: dict[str, Any],
+        final_live_disclosure: dict[str, Any],
+        final_rendered_clauses: list[str],
+        final_input_save_draft: bool,
+        final_input_save_final: bool,
+    ) -> None:
+        # canonical 세션 동기화 (Single Source of Truth: st.session_state["contract_data"])
+        st.session_state["_form_data"] = dict(final_live_form)
+        st.session_state["_disclosure_data"] = dict(final_live_disclosure)
+        st.session_state["_last_rendered_clauses"] = [] if blank_form_mode else list(final_rendered_clauses)
+        st.session_state["contract_data"] = {
+            "contract_id": current_cid,
+            "status": current_status,
+            "contract_type": selected_type,
+            "form_data": dict(final_live_form),
+            "disclosure_data": dict(final_live_disclosure),
+            "rendered_clauses": [] if blank_form_mode else list(final_rendered_clauses),
+        }
+
+        # ==================== 공통 컨텍스트 빌드 ====================
+        form_payload = dict(final_live_form)
+        form_payload["doc_id"] = current_cid
+        form_payload["contract_type"] = selected_type
+        form_payload["contract_type_label"] = type_cfg["label"]
+        form_payload["form_title"] = type_cfg["form_title"]
+        form_payload["color_mode"] = color_mode
+        form_payload["draft_mode"] = draft_mode
+        form_payload["blank_form_mode"] = blank_form_mode
+        form_payload["interim_date"] = final_live_form["interim_date"] if final_live_form.get("use_interim_date") else None
+        form_payload["rendered_clauses"] = [] if blank_form_mode else final_rendered_clauses
+
+        context = build_contract_context(form_payload)
+        disc_context = build_disclosure_context(
+            contract_type=selected_type,
+            form_data=final_live_form,
+            disc_data=final_live_disclosure,
+            blank_mode=blank_form_mode,
+            include_guide=bool(final_live_disclosure.get("include_guide_pages", False)),
+            color_mode=color_mode,
+        )
+        disc_meta = disc_context["disc_meta"]
+
+        date_tag = str(final_live_form.get("contract_date") or date.today()).replace("-", "")
+        color_tag = "_컬러" if color_mode == "color" else "_흑백"
+        draft_tag = "_초안" if draft_mode else ""
+        clean_type_name = meta.get("short_label", type_cfg["label"]).replace(" ", "_")
+        base_filename = f"{clean_type_name}_계약서_{date_tag}{color_tag}{draft_tag}"
+        disc_filename = f"{clean_type_name}_확인설명서_{disc_meta['code']}_{date_tag}{color_tag}"
+        bundle_filename = f"{clean_type_name}_계약서+확인설명서_합본_{date_tag}{color_tag}{draft_tag}"
+
+        printable_contract_html = render_html(context, include_print_toolbar=True)
+        printable_disc_html = render_disclosure_html(disc_context, include_print_toolbar=True)
+        printable_bundle_html = render_bundle_html(context, disc_context, include_print_toolbar=True)
+        has_user_hwpx = has_custom_hwpx_template(selected_type)
+
+        # ==================== 좌측 사이드바 ② 문서 다운로드 섹션 채우기 ====================
+        with sidebar_dl_slot:
+            bundle_digest = hashlib.sha256(printable_bundle_html.encode("utf-8")).hexdigest()[:16]
+            b_pdf_bytes, b_pdf_msg = _generate_bundle_pdf_cached(bundle_digest, context, disc_context)
+            if b_pdf_bytes is not None:
+                st.download_button(
+                    "📦 합본 PDF (계약+확인서)",
+                    data=b_pdf_bytes,
+                    file_name=f"{bundle_filename}.pdf",
+                    mime="application/pdf",
+                    key="sb_dl_bundle_pdf",
+                    use_container_width=True,
+                    type="primary",
+                    help=f"계약서 + {disc_meta['label']} 합본 A4 PDF ({b_pdf_msg})",
+                )
+            else:
+                st.download_button(
+                    "📦 합본 인쇄용 HTML",
+                    data=printable_bundle_html.encode("utf-8"),
+                    file_name=f"{bundle_filename}.html",
+                    mime="text/html",
+                    key="sb_dl_bundle_html",
+                    use_container_width=True,
+                    type="primary",
+                    help=b_pdf_msg,
+                )
+
+            html_digest = hashlib.sha256(printable_contract_html.encode("utf-8")).hexdigest()[:16]
+            pdf_bytes, pdf_msg = _generate_pdf_cached(html_digest, context)
+            if pdf_bytes is not None:
+                st.download_button(
+                    "📄 계약서 PDF",
+                    data=pdf_bytes,
+                    file_name=f"{base_filename}.pdf",
+                    mime="application/pdf",
+                    key="sb_dl_contract_pdf",
+                    use_container_width=True,
+                    help=f"계약서만 A4 PDF 저장 ({pdf_msg})",
+                )
+            else:
+                st.download_button(
+                    "🖨️ 계약서 HTML",
+                    data=printable_contract_html.encode("utf-8"),
+                    file_name=f"{base_filename}_인쇄용.html",
+                    mime="text/html",
+                    key="sb_dl_contract_html",
+                    use_container_width=True,
+                    help=pdf_msg,
+                )
+
+            disc_digest = hashlib.sha256(printable_disc_html.encode("utf-8")).hexdigest()[:16]
+            d_pdf_bytes, d_pdf_msg = _generate_disclosure_pdf_cached(disc_digest, disc_context)
+            if d_pdf_bytes is not None:
+                st.download_button(
+                    "📋 확인·설명서 PDF",
+                    data=d_pdf_bytes,
+                    file_name=f"{disc_filename}.pdf",
+                    mime="application/pdf",
+                    key="sb_dl_disc_pdf",
+                    use_container_width=True,
+                    help=f"{disc_meta['label']} ({disc_context['total_pages']}쪽) A4 PDF ({d_pdf_msg})",
+                )
+            else:
+                st.download_button(
+                    "📋 확인·설명서 HTML",
+                    data=printable_disc_html.encode("utf-8"),
+                    file_name=f"{disc_filename}.html",
+                    mime="text/html",
+                    key="sb_dl_disc_html",
+                    use_container_width=True,
+                    help=d_pdf_msg,
+                )
+
+            docx_bytes = generate_docx(context, disc_context=disc_context)
+            st.download_button(
+                "📝 Word (.docx)",
+                data=docx_bytes,
+                file_name=f"{base_filename}.docx",
+                mime="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                key="sb_dl_docx",
+                use_container_width=True,
+                help="MS Word 및 아래아한글에서 편집 가능한 계약서+확인·설명서 파일",
+            )
+
+            if has_user_hwpx:
+                hwpx_bytes = generate_hwpx(context)
+                st.download_button(
+                    "📘 사용자 한글 (.hwpx)",
+                    data=hwpx_bytes,
+                    file_name=f"{base_filename}.hwpx",
+                    mime="application/hwp+zip",
+                    key="sb_dl_hwpx",
+                    use_container_width=True,
+                )
+
+        # ==================== 우측 실시간 A4 미리보기 전용 패널 (초슬림 1줄 툴바 + 순수 문서 뷰) ====================
+        save_draft_clicked = False
+        save_final_clicked = False
+        status_short_map = {"unsaved": "미저장", "draft": "임시저장", "completed": "저장완료"}
+        status_short = status_short_map.get(current_status, "미저장")
+
+        with col_preview, st.container(key="preview_pane"):
+            with st.container(key="preview_top_toolbar"):
+                pt_tabs, pt_meta, pt_draft, pt_final = st.columns([2.55, 1.05, 0.85, 0.9], gap="small")
+                with pt_tabs:
+                    doc_mode_opts = ["contract", "disclosure", "bundle"]
+                    doc_mode_labels = {
+                        "contract": "계약서",
+                        "disclosure": "확인·설명서",
+                        "bundle": "합본",
+                    }
+                    if "preview_doc_mode" not in st.session_state:
+                        saved_doc_mode = st.session_state.get("_saved_preview_doc_mode", "contract")
+                        st.session_state["preview_doc_mode"] = (
+                            saved_doc_mode if saved_doc_mode in doc_mode_opts else "contract"
+                        )
+
+                    def _persist_preview_doc_mode() -> None:
+                        cur_m = st.session_state.get("preview_doc_mode", "contract")
+                        if cur_m in doc_mode_opts:
+                            st.session_state["_saved_preview_doc_mode"] = cur_m
+
+                    preview_doc_mode = st.radio(
+                        "미리보기 문서 선택",
+                        options=doc_mode_opts,
+                        format_func=lambda k: doc_mode_labels[k],
+                        horizontal=True,
+                        key="preview_doc_mode",
+                        on_change=_persist_preview_doc_mode,
+                        label_visibility="collapsed",
+                    )
+                    st.session_state["_saved_preview_doc_mode"] = preview_doc_mode
+                with pt_meta:
+                    st.markdown(
+                        f'<div class="preview-doc-id-mini">{current_cid} · {status_short}</div>',
+                        unsafe_allow_html=True,
+                    )
+                with pt_draft:
+                    save_draft_clicked = st.button("💾 임시저장", key="btn_preview_save_draft", use_container_width=True)
+                with pt_final:
+                    save_final_clicked = st.button(
+                        "✅ 최종 저장", key="btn_preview_save_final", type="primary", use_container_width=True
+                    )
+
+            if save_draft_clicked or save_final_clicked or final_input_save_draft or final_input_save_final:
+                target_status = "completed" if (save_final_clicked or final_input_save_final) else "draft"
+                storage_payload = _build_storage_payload(final_live_form, selected_type, type_cfg)
+                save_contract(
+                    contract_id=current_cid,
+                    contract_type=selected_type,
+                    contract_type_label=type_cfg["label"],
+                    status=target_status,
+                    payload=storage_payload,
+                )
+                st.session_state["current_contract_status"] = target_status
+                msg = (
+                    f"✅ 최종 저장 완료 ({current_cid})"
+                    if target_status == "completed"
+                    else f"💾 임시저장 완료 ({current_cid})"
+                )
+                st.toast(msg)
+                st.rerun()
+
+            with st.container(key="preview_iframe_box"):
+                per_page_h = 1580 if active_view_mode == "preview" else 1220
+                if preview_doc_mode == "disclosure":
+                    active_printable_html = printable_disc_html
+                    preview_height = max(1480, disc_context["total_pages"] * per_page_h + 120)
+                elif preview_doc_mode == "bundle":
+                    active_printable_html = printable_bundle_html
+                    c_pages = 2 if context["is_annex"] else 1
+                    preview_height = max(2500, (c_pages + disc_context["total_pages"]) * per_page_h + 160)
+                else:
+                    active_printable_html = printable_contract_html
+                    c_pages = 2 if context["is_annex"] else 1
+                    preview_height = max(1420, c_pages * per_page_h + 120)
+
+                live_preview_html = _enhance_live_preview_html(active_printable_html)
+                if hasattr(st, "iframe"):
+                    st.iframe(live_preview_html, height=preview_height)
+                else:
+                    components.html(live_preview_html, height=preview_height, scrolling=True)
+
+    # ==================== [전용 모드] 확인·설명서 전체 항목 체크·입력 ====================
+    if is_disclosure_full_mode:
+        with col_form, st.container(key="form_pane"):
+            live_disclosure = disclosure_full_editor.render_full_disclosure_workspace(
+                selected_type=selected_type,
+                live_form=live_form,
+                blank_form_mode=blank_form_mode,
+            )
+            input_save_draft = False
+            input_save_final = False
+            if active_view_mode == "input":
+                st.markdown("---")
+                is1, is2 = st.columns(2, gap="small")
+                with is1:
+                    input_save_draft = st.button("💾 임시저장", key="btn_input_save_draft", use_container_width=True)
+                with is2:
+                    input_save_final = st.button(
+                        "✅ 최종 저장", key="btn_input_save_final", type="primary", use_container_width=True
+                    )
+        rendered_clauses = list(st.session_state.get("_last_rendered_clauses", []))
+        _finalize_and_render_preview(
+            live_form, live_disclosure, rendered_clauses, input_save_draft, input_save_final
+        )
+        return
 
     with col_form, st.container(key="form_pane"):
         # 0. 최상단: 증빙서류 촬영·갤러리 업로드 보관 및 AI 자동 채우기
@@ -4358,10 +5477,18 @@ def main() -> None:
 
         dashboard_tools.render_dashboard_tools()
 
-        # ① 대상 부동산 / 토지 / 농지 / 아파트 / 상가 / 시설 / 점포의 표시
+        # ① 대상 부동산 / 토지 / 농지 / 아파트 / 다가구주택 / 오피스텔 / 상가 / 시설 / 점포의 표시
         sec1_label_map = {
             "nursing_home_transfer": "① 양도·양수 대상 요양시설의 표시",
             "apartment_sale": "① 아파트의 표시 (동·호수·대지권·면적)",
+            "apartment_jeonse": "① 아파트의 표시 (동·호수·면적)",
+            "apartment_wolse": "① 아파트의 표시 (동·호수·면적)",
+            "multi_family_sale": "① 다가구주택의 표시 (소재지·층·면적)",
+            "multi_family_jeonse": "① 다가구주택의 표시 (층·호수·임대면적)",
+            "multi_family_wolse": "① 다가구주택의 표시 (층·호수·임대면적)",
+            "officetel_sale": "① 오피스텔의 표시 (호실·공급/전용면적)",
+            "officetel_jeonse": "① 오피스텔의 표시 (호실·공급/전용면적)",
+            "officetel_wolse": "① 오피스텔의 표시 (호실·공급/전용면적)",
             "commercial_sale": "① 상가건물의 표시 (소재지·구조·호수·면적)",
             "commercial_lease": "① 상가건물의 표시",
             "premium_rights": "① 대상 점포 및 신규 임대차 조건",
@@ -4535,6 +5662,11 @@ def main() -> None:
                         "대지권비율", key=_wkey("land_share_ratio"), placeholder="예: 33101/55.3748"
                     )
 
+                is_officetel = selected_type in OFFICETEL_TYPES
+                is_multi_family = selected_type in MULTI_FAMILY_TYPES
+                is_apartment = selected_type in APARTMENT_TYPES
+                is_sale_bldg = selected_type in SALE_BUILDING_TYPES
+
                 r2c1, r2c2 = st.columns(2)
                 with r2c1:
                     live_form["land_area"] = st.text_input(
@@ -4542,7 +5674,9 @@ def main() -> None:
                     )
                 with r2c2:
                     live_form["building_area"] = st.text_input(
-                        "건물 면적 (㎡)", key=_wkey("building_area"), placeholder="예: 84.9580"
+                        "공급면적 (㎡)" if is_officetel else "건물 면적 (㎡)",
+                        key=_wkey("building_area"),
+                        placeholder="예: 58.40" if is_officetel else "예: 84.9580",
                     )
 
                 r3c1, r3c2 = st.columns(2)
@@ -4551,32 +5685,44 @@ def main() -> None:
                         "건물 구조", key=_wkey("building_structure"), placeholder="예: 철근콘크리트"
                     )
                 with r3c2:
+                    use_ph = (
+                        "예: 업무시설(주거용 오피스텔)"
+                        if is_officetel
+                        else ("예: 단독주택(다가구주택)" if is_multi_family else "예: 공동주택")
+                    )
                     live_form["building_use"] = st.text_input(
-                        "건물 용도", key=_wkey("building_use"), placeholder="예: 공동주택"
+                        "건물 용도", key=_wkey("building_use"), placeholder=use_ph
                     )
 
-                part_lbl = (
-                    "매매대상 (동·호수)"
-                    if selected_type == "apartment_sale"
-                    else (
-                        "매매대상 (층·호수)"
-                        if selected_type == "commercial_sale"
-                        else ("매매대상 부분" if selected_type == "real_estate_sale" else "임대할 부분")
-                    )
-                )
-                area_lbl = (
-                    "매매 면적 (㎡)"
-                    if selected_type in ("apartment_sale", "real_estate_sale", "commercial_sale")
-                    else "임대 면적 (㎡)"
-                )
+                if is_officetel:
+                    part_lbl = "매매 호실 (동·호수)" if is_sale_bldg else "임대 호실 (동·호수)"
+                    area_lbl = "전용면적 (㎡)"
+                    part_ph = "예: 8층 805호 전부"
+                elif is_multi_family:
+                    part_lbl = "매매대상 부분" if is_sale_bldg else "임대할 부분 (층·호수)"
+                    area_lbl = "매매 면적 (㎡)" if is_sale_bldg else "임대 면적 (㎡)"
+                    part_ph = "예: 다가구주택 건물 전부" if is_sale_bldg else "예: 2층 202호 전부"
+                elif is_apartment:
+                    part_lbl = "매매대상 (동·호수)" if is_sale_bldg else "임대할 부분 (동·호수)"
+                    area_lbl = "전용면적 (㎡)"
+                    part_ph = "예: 108동 401호 전부"
+                elif selected_type == "commercial_sale":
+                    part_lbl = "매매대상 (층·호수)"
+                    area_lbl = "매매 면적 (㎡)"
+                    part_ph = "예: 1층 104호 전부"
+                else:
+                    part_lbl = "매매대상 부분" if is_sale_bldg else "임대할 부분"
+                    area_lbl = "매매 면적 (㎡)" if is_sale_bldg else "임대 면적 (㎡)"
+                    part_ph = "예: 108동 401호 전부"
+
                 r4c1, r4c2 = st.columns([1.4, 1.0])
                 with r4c1:
                     live_form["lease_part"] = st.text_input(
-                        part_lbl, key=_wkey("lease_part"), placeholder="예: 108동 401호 전부"
+                        part_lbl, key=_wkey("lease_part"), placeholder=part_ph
                     )
                 with r4c2:
                     live_form["lease_area"] = st.text_input(
-                        area_lbl, key=_wkey("lease_area"), placeholder="예: 84.9580"
+                        area_lbl, key=_wkey("lease_area"), placeholder="예: 29.85" if is_officetel else "예: 84.9580"
                     )
 
         # ② 계약내용 및 금액
@@ -4637,7 +5783,7 @@ def main() -> None:
                         unsafe_allow_html=True,
                     )
 
-            if selected_type in ("real_estate_sale", "apartment_sale", "commercial_sale"):
+            if selected_type in SALE_BUILDING_TYPES:
                 s1, s2 = st.columns(2)
                 with s1:
                     loan_val = st.number_input(
@@ -4746,7 +5892,7 @@ def main() -> None:
                         unsafe_allow_html=True,
                     )
 
-            if selected_type in ("housing_wolse", "commercial_lease"):
+            if selected_type in WOLSE_TYPES or selected_type == "commercial_lease":
                 st.markdown("---")
                 m1, m2 = st.columns(2)
                 with m1:
@@ -4813,7 +5959,7 @@ def main() -> None:
             with d4:
                 live_form["contract_date"] = st.date_input("계약 작성일", key=_wkey("contract_date"))
 
-            if selected_type in ("housing_jeonse", "housing_wolse", "commercial_lease"):
+            if selected_type in RESIDENTIAL_LEASE_TYPES or selected_type == "commercial_lease":
                 p1, p2 = st.columns(2)
                 with p1:
                     live_form["handover_date"] = st.date_input("인도일 (존속 시작)", key=_wkey("handover_date"))
@@ -4836,13 +5982,28 @@ def main() -> None:
                 st.info(
                     "📄 현재 **[빈 양식 모드]**가 켜져 있어 특약사항이 깨끗한 수기용 빈칸으로 출력됩니다."
                 )
-                if st.button(
-                    "📝 특약 작성 시작 (빈 양식 모드 끄기)",
-                    key="disable_blank_for_clauses_btn",
-                    use_container_width=True,
-                ):
-                    st.session_state["_pending_blank_form_mode"] = False
-                    st.rerun()
+                bc1, bc2 = st.columns(2, gap="small")
+                with bc1:
+                    if st.button(
+                        "✅ 기본 특약 전체 적용",
+                        key=f"blank_apply_all_std_{selected_type}",
+                        type="primary",
+                        use_container_width=True,
+                        help="빈 양식 모드를 끄고 현재 물건·거래 유형의 표준 특약을 즉시 전체 적용합니다.",
+                    ):
+                        nonce_now = st.session_state["_form_nonce"]
+                        for _c in type_cfg.get("clauses", []):
+                            st.session_state[f"chk_{nonce_now}_{selected_type}_{_c['id']}"] = True
+                        st.session_state["_pending_blank_form_mode"] = False
+                        st.rerun()
+                with bc2:
+                    if st.button(
+                        "📝 특약 작성 시작 (빈 양식 끄기)",
+                        key="disable_blank_for_clauses_btn",
+                        use_container_width=True,
+                    ):
+                        st.session_state["_pending_blank_form_mode"] = False
+                        st.rerun()
                 rendered_clauses = []
             else:
                 rendered_clauses = render_clause_selector(selected_type, type_cfg, live_form)
@@ -4891,40 +6052,74 @@ def main() -> None:
                         help=f"공동{p1_role} 입력란과 계약서 행을 숨기고 입력 내용을 초기화합니다.",
                     )
 
-            live_form["lessor_address"] = st.text_input(f"{p1_role} 주소", key=_wkey("lessor_address"))
+            _render_address_with_road_search(f"{p1_role} 주소", "lessor_address", live_form)
             l1, l2 = st.columns(2)
             with l1:
                 live_form["lessor_name"] = st.text_input(f"{p1_role} 성명", key=_wkey("lessor_name"))
             with l2:
+                k_l_rrn = _wkey("lessor_rrn")
                 live_form["lessor_rrn"] = st.text_input(
-                    f"{p1_role} 주민(사업자)번호", key=_wkey("lessor_rrn"), placeholder="000000-0000000"
+                    f"{p1_role} 주민(사업자)번호",
+                    key=k_l_rrn,
+                    on_change=_fmt_id_on_change,
+                    args=("lessor_rrn", k_l_rrn),
+                    placeholder="숫자만 입력 (예: 000000-0000000 / 000-00-00000)",
                 )
             l3, l4 = st.columns(2)
             with l3:
+                k_l_p1 = _wkey("lessor_phone1")
                 live_form["lessor_phone1"] = st.text_input(
-                    f"{p1_role} 전화1", key=_wkey("lessor_phone1"), placeholder="010-0000-0000"
+                    f"{p1_role} 전화1",
+                    key=k_l_p1,
+                    on_change=_fmt_phone_on_change,
+                    args=("lessor_phone1", k_l_p1),
+                    placeholder="숫자만 입력 (예: 010-0000-0000)",
                 )
             with l4:
-                live_form["lessor_phone2"] = st.text_input(f"{p1_role} 전화2", key=_wkey("lessor_phone2"))
+                k_l_p2 = _wkey("lessor_phone2")
+                live_form["lessor_phone2"] = st.text_input(
+                    f"{p1_role} 전화2",
+                    key=k_l_p2,
+                    on_change=_fmt_phone_on_change,
+                    args=("lessor_phone2", k_l_p2),
+                    placeholder="예: 02-000-0000",
+                )
 
             live_form["use_co_lessor"] = use_co_lessor
             if use_co_lessor:
                 st.markdown(f"**공동{p1_role}**")
-                live_form["lessor2_address"] = st.text_input(f"공동{p1_role} 주소", key=_wkey("lessor2_address"))
+                _render_address_with_road_search(f"공동{p1_role} 주소", "lessor2_address", live_form)
                 l2_1, l2_2 = st.columns(2)
                 with l2_1:
                     live_form["lessor2_name"] = st.text_input(f"공동{p1_role} 성명", key=_wkey("lessor2_name"))
                 with l2_2:
+                    k_l2_rrn = _wkey("lessor2_rrn")
                     live_form["lessor2_rrn"] = st.text_input(
-                        f"공동{p1_role} 주민(사업자)번호", key=_wkey("lessor2_rrn"), placeholder="000000-0000000"
+                        f"공동{p1_role} 주민(사업자)번호",
+                        key=k_l2_rrn,
+                        on_change=_fmt_id_on_change,
+                        args=("lessor2_rrn", k_l2_rrn),
+                        placeholder="숫자만 입력 (예: 000000-0000000 / 000-00-00000)",
                     )
                 l2_3, l2_4 = st.columns(2)
                 with l2_3:
+                    k_l2_p1 = _wkey("lessor2_phone1")
                     live_form["lessor2_phone1"] = st.text_input(
-                        f"공동{p1_role} 전화1", key=_wkey("lessor2_phone1"), placeholder="010-0000-0000"
+                        f"공동{p1_role} 전화1",
+                        key=k_l2_p1,
+                        on_change=_fmt_phone_on_change,
+                        args=("lessor2_phone1", k_l2_p1),
+                        placeholder="숫자만 입력 (예: 010-0000-0000)",
                     )
                 with l2_4:
-                    live_form["lessor2_phone2"] = st.text_input(f"공동{p1_role} 전화2", key=_wkey("lessor2_phone2"))
+                    k_l2_p2 = _wkey("lessor2_phone2")
+                    live_form["lessor2_phone2"] = st.text_input(
+                        f"공동{p1_role} 전화2",
+                        key=k_l2_p2,
+                        on_change=_fmt_phone_on_change,
+                        args=("lessor2_phone2", k_l2_p2),
+                        placeholder="예: 02-000-0000",
+                    )
             else:
                 for suf in ("address", "rrn", "phone1", "phone2", "name"):
                     live_form[f"lessor2_{suf}"] = ""
@@ -4953,40 +6148,74 @@ def main() -> None:
                         help=f"공동{p2_role} 입력란과 계약서 행을 숨기고 입력 내용을 초기화합니다.",
                     )
 
-            live_form["lessee_address"] = st.text_input(f"{p2_role} 주소", key=_wkey("lessee_address"))
+            _render_address_with_road_search(f"{p2_role} 주소", "lessee_address", live_form)
             t1, t2 = st.columns(2)
             with t1:
                 live_form["lessee_name"] = st.text_input(f"{p2_role} 성명", key=_wkey("lessee_name"))
             with t2:
+                k_t_rrn = _wkey("lessee_rrn")
                 live_form["lessee_rrn"] = st.text_input(
-                    f"{p2_role} 주민(사업자)번호", key=_wkey("lessee_rrn"), placeholder="000000-0000000"
+                    f"{p2_role} 주민(사업자)번호",
+                    key=k_t_rrn,
+                    on_change=_fmt_id_on_change,
+                    args=("lessee_rrn", k_t_rrn),
+                    placeholder="숫자만 입력 (예: 000000-0000000 / 000-00-00000)",
                 )
             t3, t4 = st.columns(2)
             with t3:
+                k_t_p1 = _wkey("lessee_phone1")
                 live_form["lessee_phone1"] = st.text_input(
-                    f"{p2_role} 전화1", key=_wkey("lessee_phone1"), placeholder="010-0000-0000"
+                    f"{p2_role} 전화1",
+                    key=k_t_p1,
+                    on_change=_fmt_phone_on_change,
+                    args=("lessee_phone1", k_t_p1),
+                    placeholder="숫자만 입력 (예: 010-0000-0000)",
                 )
             with t4:
-                live_form["lessee_phone2"] = st.text_input(f"{p2_role} 전화2", key=_wkey("lessee_phone2"))
+                k_t_p2 = _wkey("lessee_phone2")
+                live_form["lessee_phone2"] = st.text_input(
+                    f"{p2_role} 전화2",
+                    key=k_t_p2,
+                    on_change=_fmt_phone_on_change,
+                    args=("lessee_phone2", k_t_p2),
+                    placeholder="예: 02-000-0000",
+                )
 
             live_form["use_co_lessee"] = use_co_lessee
             if use_co_lessee:
                 st.markdown(f"**공동{p2_role}**")
-                live_form["lessee2_address"] = st.text_input(f"공동{p2_role} 주소", key=_wkey("lessee2_address"))
+                _render_address_with_road_search(f"공동{p2_role} 주소", "lessee2_address", live_form)
                 t2_1, t2_2 = st.columns(2)
                 with t2_1:
                     live_form["lessee2_name"] = st.text_input(f"공동{p2_role} 성명", key=_wkey("lessee2_name"))
                 with t2_2:
+                    k_t2_rrn = _wkey("lessee2_rrn")
                     live_form["lessee2_rrn"] = st.text_input(
-                        f"공동{p2_role} 주민(사업자)번호", key=_wkey("lessee2_rrn"), placeholder="000000-0000000"
+                        f"공동{p2_role} 주민(사업자)번호",
+                        key=k_t2_rrn,
+                        on_change=_fmt_id_on_change,
+                        args=("lessee2_rrn", k_t2_rrn),
+                        placeholder="숫자만 입력 (예: 000000-0000000 / 000-00-00000)",
                     )
                 t2_3, t2_4 = st.columns(2)
                 with t2_3:
+                    k_t2_p1 = _wkey("lessee2_phone1")
                     live_form["lessee2_phone1"] = st.text_input(
-                        f"공동{p2_role} 전화1", key=_wkey("lessee2_phone1"), placeholder="010-0000-0000"
+                        f"공동{p2_role} 전화1",
+                        key=k_t2_p1,
+                        on_change=_fmt_phone_on_change,
+                        args=("lessee2_phone1", k_t2_p1),
+                        placeholder="숫자만 입력 (예: 010-0000-0000)",
                     )
                 with t2_4:
-                    live_form["lessee2_phone2"] = st.text_input(f"공동{p2_role} 전화2", key=_wkey("lessee2_phone2"))
+                    k_t2_p2 = _wkey("lessee2_phone2")
+                    live_form["lessee2_phone2"] = st.text_input(
+                        f"공동{p2_role} 전화2",
+                        key=k_t2_p2,
+                        on_change=_fmt_phone_on_change,
+                        args=("lessee2_phone2", k_t2_p2),
+                        placeholder="예: 02-000-0000",
+                    )
             else:
                 for suf in ("address", "rrn", "phone1", "phone2", "name"):
                     live_form[f"lessee2_{suf}"] = ""
@@ -4994,14 +6223,21 @@ def main() -> None:
         # ⑤ 개업공인중개사 정보
         with st.container(key="sec_broker"), st.expander("⑤ 개업공인중개사 정보 (공동중개 지원)", expanded=False):
             st.markdown("**주 개업공인중개사 (좌측란)**")
+            _render_address_with_road_search("사무소 소재지", "broker1_address", live_form)
             b1, b2 = st.columns(2)
             with b1:
                 live_form["broker1_office"] = st.text_input("사무소 명칭", key=_wkey("broker1_office"))
                 live_form["broker1_rep"] = st.text_input("대표 성명", key=_wkey("broker1_rep"))
                 live_form["broker1_reg_no"] = st.text_input("등록번호", key=_wkey("broker1_reg_no"))
             with b2:
-                live_form["broker1_address"] = st.text_input("사무소 소재지", key=_wkey("broker1_address"))
-                live_form["broker1_phone"] = st.text_input("전화번호", key=_wkey("broker1_phone"))
+                k_b1_p = _wkey("broker1_phone")
+                live_form["broker1_phone"] = st.text_input(
+                    "전화번호",
+                    key=k_b1_p,
+                    on_change=_fmt_phone_on_change,
+                    args=("broker1_phone", k_b1_p),
+                    placeholder="숫자만 입력 (예: 031-000-0000 / 1588-0000)",
+                )
                 live_form["broker1_associate"] = st.text_input(
                     "소속공인중개사 (선택)", key=_wkey("broker1_associate")
                 )
@@ -5010,14 +6246,21 @@ def main() -> None:
             use_co = st.checkbox("공동중개사 입력 (우측란 활성화)", key=_wkey("use_co_broker"))
             live_form["use_co_broker"] = use_co
             if use_co:
+                _render_address_with_road_search("공동중개 사무소 소재지", "broker2_address", live_form)
                 cb1, cb2 = st.columns(2)
                 with cb1:
                     live_form["broker2_office"] = st.text_input("공동중개 사무소 명칭", key=_wkey("broker2_office"))
                     live_form["broker2_rep"] = st.text_input("공동중개 대표 성명", key=_wkey("broker2_rep"))
                     live_form["broker2_reg_no"] = st.text_input("공동중개 등록번호", key=_wkey("broker2_reg_no"))
                 with cb2:
-                    live_form["broker2_address"] = st.text_input("공동중개 사무소 소재지", key=_wkey("broker2_address"))
-                    live_form["broker2_phone"] = st.text_input("공동중개 전화번호", key=_wkey("broker2_phone"))
+                    k_b2_p = _wkey("broker2_phone")
+                    live_form["broker2_phone"] = st.text_input(
+                        "공동중개 전화번호",
+                        key=k_b2_p,
+                        on_change=_fmt_phone_on_change,
+                        args=("broker2_phone", k_b2_p),
+                        placeholder="숫자만 입력 (예: 010-0000-0000)",
+                    )
                     live_form["broker2_associate"] = st.text_input(
                         "공동중개 소속공인중개사", key=_wkey("broker2_associate")
                     )
@@ -5038,232 +6281,9 @@ def main() -> None:
                     "✅ 최종 저장", key="btn_input_save_final", type="primary", use_container_width=True
                 )
 
-    # canonical 세션 동기화
-    st.session_state["_form_data"] = dict(live_form)
-    st.session_state["_disclosure_data"] = dict(live_disclosure)
-    st.session_state["_last_rendered_clauses"] = [] if blank_form_mode else list(rendered_clauses)
-
-    # ==================== 공통 컨텍스트 빌드 ====================
-    form_payload = dict(live_form)
-    form_payload["doc_id"] = current_cid
-    form_payload["contract_type"] = selected_type
-    form_payload["contract_type_label"] = type_cfg["label"]
-    form_payload["form_title"] = type_cfg["form_title"]
-    form_payload["color_mode"] = color_mode
-    form_payload["draft_mode"] = draft_mode
-    form_payload["blank_form_mode"] = blank_form_mode
-    form_payload["interim_date"] = live_form["interim_date"] if live_form.get("use_interim_date") else None
-    form_payload["rendered_clauses"] = [] if blank_form_mode else rendered_clauses
-
-    context = build_contract_context(form_payload)
-    disc_context = build_disclosure_context(
-        contract_type=selected_type,
-        form_data=live_form,
-        disc_data=live_disclosure,
-        blank_mode=blank_form_mode,
-        include_guide=bool(live_disclosure.get("include_guide_pages", False)),
-        color_mode=color_mode,
+    _finalize_and_render_preview(
+        live_form, live_disclosure, rendered_clauses, input_save_draft, input_save_final
     )
-    disc_meta = disc_context["disc_meta"]
-
-    date_tag = str(live_form.get("contract_date") or date.today()).replace("-", "")
-    color_tag = "_컬러" if color_mode == "color" else "_흑백"
-    draft_tag = "_초안" if draft_mode else ""
-    clean_type_name = meta.get("short_label", type_cfg["label"]).replace(" ", "_")
-    base_filename = f"{clean_type_name}_계약서_{date_tag}{color_tag}{draft_tag}"
-    disc_filename = f"{clean_type_name}_확인설명서_{disc_meta['code']}_{date_tag}{color_tag}"
-    bundle_filename = f"{clean_type_name}_계약서+확인설명서_합본_{date_tag}{color_tag}{draft_tag}"
-
-    printable_contract_html = render_html(context, include_print_toolbar=True)
-    printable_disc_html = render_disclosure_html(disc_context, include_print_toolbar=True)
-    printable_bundle_html = render_bundle_html(context, disc_context, include_print_toolbar=True)
-    has_user_hwpx = has_custom_hwpx_template(selected_type)
-
-    # ==================== 좌측 사이드바 ② 문서 다운로드 섹션 채우기 ====================
-    with sidebar_dl_slot:
-        bundle_digest = hashlib.sha256(printable_bundle_html.encode("utf-8")).hexdigest()[:16]
-        b_pdf_bytes, b_pdf_msg = _generate_bundle_pdf_cached(bundle_digest, context, disc_context)
-        if b_pdf_bytes is not None:
-            st.download_button(
-                "📦 합본 PDF (계약+확인서)",
-                data=b_pdf_bytes,
-                file_name=f"{bundle_filename}.pdf",
-                mime="application/pdf",
-                key="sb_dl_bundle_pdf",
-                use_container_width=True,
-                type="primary",
-                help=f"계약서 + {disc_meta['label']} 합본 A4 PDF ({b_pdf_msg})",
-            )
-        else:
-            st.download_button(
-                "📦 합본 인쇄용 HTML",
-                data=printable_bundle_html.encode("utf-8"),
-                file_name=f"{bundle_filename}.html",
-                mime="text/html",
-                key="sb_dl_bundle_html",
-                use_container_width=True,
-                type="primary",
-                help=b_pdf_msg,
-            )
-
-        html_digest = hashlib.sha256(printable_contract_html.encode("utf-8")).hexdigest()[:16]
-        pdf_bytes, pdf_msg = _generate_pdf_cached(html_digest, context)
-        if pdf_bytes is not None:
-            st.download_button(
-                "📄 계약서 PDF",
-                data=pdf_bytes,
-                file_name=f"{base_filename}.pdf",
-                mime="application/pdf",
-                key="sb_dl_contract_pdf",
-                use_container_width=True,
-                help=f"계약서만 A4 PDF 저장 ({pdf_msg})",
-            )
-        else:
-            st.download_button(
-                "🖨️ 계약서 HTML",
-                data=printable_contract_html.encode("utf-8"),
-                file_name=f"{base_filename}_인쇄용.html",
-                mime="text/html",
-                key="sb_dl_contract_html",
-                use_container_width=True,
-                help=pdf_msg,
-            )
-
-        disc_digest = hashlib.sha256(printable_disc_html.encode("utf-8")).hexdigest()[:16]
-        d_pdf_bytes, d_pdf_msg = _generate_disclosure_pdf_cached(disc_digest, disc_context)
-        if d_pdf_bytes is not None:
-            st.download_button(
-                "📋 확인·설명서 PDF",
-                data=d_pdf_bytes,
-                file_name=f"{disc_filename}.pdf",
-                mime="application/pdf",
-                key="sb_dl_disc_pdf",
-                use_container_width=True,
-                help=f"{disc_meta['label']} ({disc_context['total_pages']}쪽) A4 PDF ({d_pdf_msg})",
-            )
-        else:
-            st.download_button(
-                "📋 확인·설명서 HTML",
-                data=printable_disc_html.encode("utf-8"),
-                file_name=f"{disc_filename}.html",
-                mime="text/html",
-                key="sb_dl_disc_html",
-                use_container_width=True,
-                help=d_pdf_msg,
-            )
-
-        docx_bytes = generate_docx(context)
-        st.download_button(
-            "📝 Word (.docx)",
-            data=docx_bytes,
-            file_name=f"{base_filename}.docx",
-            mime="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-            key="sb_dl_docx",
-            use_container_width=True,
-            help="MS Word 및 아래아한글에서 편집 가능한 계약서 파일",
-        )
-
-        if has_user_hwpx:
-            hwpx_bytes = generate_hwpx(context)
-            st.download_button(
-                "📘 사용자 한글 (.hwpx)",
-                data=hwpx_bytes,
-                file_name=f"{base_filename}.hwpx",
-                mime="application/hwp+zip",
-                key="sb_dl_hwpx",
-                use_container_width=True,
-            )
-
-    # ==================== 우측 실시간 A4 미리보기 전용 패널 (초슬림 1줄 툴바 + 순수 문서 뷰) ====================
-    save_draft_clicked = False
-    save_final_clicked = False
-    status_short_map = {"unsaved": "미저장", "draft": "임시저장", "completed": "저장완료"}
-    status_short = status_short_map.get(current_status, "미저장")
-
-    with col_preview, st.container(key="preview_pane"):
-        # 맨 위 딱 1줄 툴바: [계약서 | 확인·설명서 | 합본] 전환 탭 + 작은 문서 ID + [임시저장] [최종 저장]
-        with st.container(key="preview_top_toolbar"):
-            pt_tabs, pt_meta, pt_draft, pt_final = st.columns([2.55, 1.05, 0.85, 0.9], gap="small")
-            with pt_tabs:
-                doc_mode_opts = ["contract", "disclosure", "bundle"]
-                doc_mode_labels = {
-                    "contract": "계약서",
-                    "disclosure": "확인·설명서",
-                    "bundle": "합본",
-                }
-                if "preview_doc_mode" not in st.session_state:
-                    saved_doc_mode = st.session_state.get("_saved_preview_doc_mode", "contract")
-                    st.session_state["preview_doc_mode"] = (
-                        saved_doc_mode if saved_doc_mode in doc_mode_opts else "contract"
-                    )
-
-                def _persist_preview_doc_mode() -> None:
-                    cur_m = st.session_state.get("preview_doc_mode", "contract")
-                    if cur_m in doc_mode_opts:
-                        st.session_state["_saved_preview_doc_mode"] = cur_m
-
-                preview_doc_mode = st.radio(
-                    "미리보기 문서 선택",
-                    options=doc_mode_opts,
-                    format_func=lambda k: doc_mode_labels[k],
-                    horizontal=True,
-                    key="preview_doc_mode",
-                    on_change=_persist_preview_doc_mode,
-                    label_visibility="collapsed",
-                )
-                st.session_state["_saved_preview_doc_mode"] = preview_doc_mode
-            with pt_meta:
-                st.markdown(
-                    f'<div class="preview-doc-id-mini">{current_cid} · {status_short}</div>',
-                    unsafe_allow_html=True,
-                )
-            with pt_draft:
-                save_draft_clicked = st.button("💾 임시저장", key="btn_preview_save_draft", use_container_width=True)
-            with pt_final:
-                save_final_clicked = st.button(
-                    "✅ 최종 저장", key="btn_preview_save_final", type="primary", use_container_width=True
-                )
-
-        # 임시저장 / 최종 저장 처리
-        if save_draft_clicked or save_final_clicked or input_save_draft or input_save_final:
-            target_status = "completed" if (save_final_clicked or input_save_final) else "draft"
-            storage_payload = _build_storage_payload(live_form, selected_type, type_cfg)
-            save_contract(
-                contract_id=current_cid,
-                contract_type=selected_type,
-                contract_type_label=type_cfg["label"],
-                status=target_status,
-                payload=storage_payload,
-            )
-            st.session_state["current_contract_status"] = target_status
-            msg = (
-                f"✅ 최종 저장 완료 ({current_cid})"
-                if target_status == "completed"
-                else f"💾 임시저장 완료 ({current_cid})"
-            )
-            st.toast(msg)
-            st.rerun()
-
-        # 바로 아래부터 A4 계약서 및 중개대상물 확인·설명서 미리보기만 시원하게 표시
-        with st.container(key="preview_iframe_box"):
-            per_page_h = 1580 if active_view_mode == "preview" else 1220
-            if preview_doc_mode == "disclosure":
-                active_printable_html = printable_disc_html
-                preview_height = max(1480, disc_context["total_pages"] * per_page_h + 120)
-            elif preview_doc_mode == "bundle":
-                active_printable_html = printable_bundle_html
-                c_pages = 2 if context["is_annex"] else 1
-                preview_height = max(2500, (c_pages + disc_context["total_pages"]) * per_page_h + 160)
-            else:
-                active_printable_html = printable_contract_html
-                c_pages = 2 if context["is_annex"] else 1
-                preview_height = max(1420, c_pages * per_page_h + 120)
-
-            live_preview_html = _enhance_live_preview_html(active_printable_html)
-            if hasattr(st, "iframe"):
-                st.iframe(live_preview_html, height=preview_height)
-            else:
-                components.html(live_preview_html, height=preview_height, scrolling=True)
 
 
 if __name__ == "__main__":
