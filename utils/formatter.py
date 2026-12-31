@@ -8,6 +8,7 @@ from datetime import date, datetime
 from typing import Any
 
 # A4 1장 본문 특약란 최대 허용 줄 수 / 항목 수 (초과 시 별지 자동 분리)
+# 단독 명의 기본 10줄 유지, 공동명의 행 추가 수(1쪽/양쪽)에 따라 동적 보정
 MAX_INLINE_CLAUSE_LINES = 10
 MAX_INLINE_CLAUSE_COUNT = 5
 CHARS_PER_LINE = 46
@@ -518,8 +519,9 @@ def format_numbered_clauses(
     clauses: list[str],
     attachment_note: str = "",
     deposit_account: str = "",
+    max_inline_lines: int = MAX_INLINE_CLAUSE_LINES,
 ) -> tuple[str, int, bool]:
-    """선택된 특약 리스트를 번호 목록 문자열로 조합하고 별지 분리 여부(5항 초과 또는 10줄 초과)를 판정한다."""
+    """선택된 특약 리스트를 번호 목록 문자열로 조합하고 별지 분리 여부(5항 초과 또는 줄 한도 초과)를 판정한다."""
     lines: list[str] = []
     idx = 1
     clause_count = 0
@@ -541,7 +543,7 @@ def format_numbered_clauses(
 
     full_text = "\n".join(lines)
     est_lines = estimate_clause_lines(full_text)
-    is_annex = (clause_count > MAX_INLINE_CLAUSE_COUNT) or (est_lines > MAX_INLINE_CLAUSE_LINES)
+    is_annex = (clause_count > MAX_INLINE_CLAUSE_COUNT) or (est_lines > max_inline_lines)
     return full_text, est_lines, is_annex
 
 
@@ -624,10 +626,37 @@ def build_contract_context(form_data: dict[str, Any]) -> dict[str, Any]:
     land_area_pyeong = format_pyeong(land_area_str)
     price_per_pyeong = format_price_per_pyeong(deposit, land_area_str)
 
+    # 공동명의 ON/OFF 상태 판정 (명시 플래그 우선, 기존 저장 데이터 호환을 위해 값 존재 시 자동 감지)
+    lessor2_vals = (
+        clean_str(form_data.get("lessor2_address")),
+        clean_str(form_data.get("lessor2_rrn")),
+        clean_str(form_data.get("lessor2_phone1")),
+        clean_str(form_data.get("lessor2_phone2")),
+        clean_str(form_data.get("lessor2_name")),
+    )
+    lessee2_vals = (
+        clean_str(form_data.get("lessee2_address")),
+        clean_str(form_data.get("lessee2_rrn")),
+        clean_str(form_data.get("lessee2_phone1")),
+        clean_str(form_data.get("lessee2_phone2")),
+        clean_str(form_data.get("lessee2_name")),
+    )
+    if "use_co_lessor" in form_data:
+        has_co_lessor = bool(form_data.get("use_co_lessor"))
+    else:
+        has_co_lessor = any(lessor2_vals)
+    if "use_co_lessee" in form_data:
+        has_co_lessee = bool(form_data.get("use_co_lessee"))
+    else:
+        has_co_lessee = any(lessee2_vals)
+    co_party_count = int(has_co_lessor) + int(has_co_lessee)
+    dynamic_inline_lines = MAX_INLINE_CLAUSE_LINES if co_party_count == 0 else (8 if co_party_count == 1 else 7)
+
     full_clauses_text, estimated_lines, is_annex = format_numbered_clauses(
         rendered_clauses,
         attachment_note=attachment_note,
         deposit_account=deposit_account,
+        max_inline_lines=dynamic_inline_lines,
     )
 
     if is_annex:
@@ -753,17 +782,32 @@ def build_contract_context(form_data: dict[str, Any]) -> dict[str, Any]:
         "is_annex": is_annex,
         "attachment_note": attachment_note,
         "deposit_account": deposit_account,
-        # ④ 당사자 인적사항 (1:1 정확 매핑)
+        # ④ 당사자 인적사항 (기본 단독 명의 / 공동명의 ON 시 공동매도인·공동임대인·공동매수인·공동임차인 표시)
+        "use_co_lessor": has_co_lessor,
+        "use_co_lessee": has_co_lessee,
+        "has_co_lessor": has_co_lessor,
+        "has_co_lessee": has_co_lessee,
+        "co_party_count": co_party_count,
         "lessor_address": clean_str(form_data.get("lessor_address")),
         "lessor_rrn": clean_str(form_data.get("lessor_rrn")),
         "lessor_phone1": clean_str(form_data.get("lessor_phone1")),
         "lessor_phone2": clean_str(form_data.get("lessor_phone2")),
         "lessor_name": clean_str(form_data.get("lessor_name")),
+        "lessor2_address": lessor2_vals[0] if has_co_lessor else "",
+        "lessor2_rrn": lessor2_vals[1] if has_co_lessor else "",
+        "lessor2_phone1": lessor2_vals[2] if has_co_lessor else "",
+        "lessor2_phone2": lessor2_vals[3] if has_co_lessor else "",
+        "lessor2_name": lessor2_vals[4] if has_co_lessor else "",
         "lessee_address": clean_str(form_data.get("lessee_address")),
         "lessee_rrn": clean_str(form_data.get("lessee_rrn")),
         "lessee_phone1": clean_str(form_data.get("lessee_phone1")),
         "lessee_phone2": clean_str(form_data.get("lessee_phone2")),
         "lessee_name": clean_str(form_data.get("lessee_name")),
+        "lessee2_address": lessee2_vals[0] if has_co_lessee else "",
+        "lessee2_rrn": lessee2_vals[1] if has_co_lessee else "",
+        "lessee2_phone1": lessee2_vals[2] if has_co_lessee else "",
+        "lessee2_phone2": lessee2_vals[3] if has_co_lessee else "",
+        "lessee2_name": lessee2_vals[4] if has_co_lessee else "",
         # ⑤ 개업공인중개사 (주 중개사 + 공동중개사)
         "broker1_office": clean_str(form_data.get("broker1_office")),
         "broker1_address": clean_str(form_data.get("broker1_address")),

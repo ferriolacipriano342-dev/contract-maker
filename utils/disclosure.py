@@ -614,9 +614,23 @@ def build_disclosure_context(
     land_area = _f("land_area")
     land_share = _f("land_share_ratio")
 
-    # 생년월일 자동 추출
+    # 생년월일 자동 추출 및 공동명의 ON/OFF 판정
     p1_birth = extract_birth_from_rrn(_f("lessor_rrn"))
+    p1_2_birth = extract_birth_from_rrn(_f("lessor2_rrn"))
     p2_birth = extract_birth_from_rrn(_f("lessee_rrn"))
+    p2_2_birth = extract_birth_from_rrn(_f("lessee2_rrn"))
+
+    has_co_lessor = (
+        bool(form_data.get("use_co_lessor"))
+        if "use_co_lessor" in form_data
+        else bool(_f("lessor2_name") or _f("lessor2_address") or _f("lessor2_rrn") or _f("lessor2_phone1") or _f("lessor2_phone2"))
+    )
+    has_co_lessee = (
+        bool(form_data.get("use_co_lessee"))
+        if "use_co_lessee" in form_data
+        else bool(_f("lessee2_name") or _f("lessee2_address") or _f("lessee2_rrn") or _f("lessee2_phone1") or _f("lessee2_phone2"))
+    )
+    co_party_count = int(has_co_lessor) + int(has_co_lessee)
 
     # 공시가격 포맷
     official_land_str = _fmt_money_cell(d.get("official_land_price", ""), blank_mode=blank_mode)
@@ -879,18 +893,29 @@ def build_disclosure_context(
         "fee_formula": "" if blank_mode else fee_info["formula"],
         "actual_expenses_note": d.get("actual_expenses_note", ""),
         "fee_payment_timing": d.get("fee_payment_timing", ""),
-        # 하단 서명란 (계약서 당사자·개업공인중개사 100% 연동)
+        # 하단 서명란 (단독 명의 기본 / 공동명의 ON 시 공동매도인·공동매수인 행 동적 표시)
         "sign_year": sign_y,
         "sign_month": sign_m,
         "sign_day": sign_d,
+        "has_co_lessor": has_co_lessor,
+        "has_co_lessee": has_co_lessee,
+        "co_party_count": co_party_count,
         "p1_address": _f("lessor_address"),
         "p1_name": lessor_name,
         "p1_birth": p1_birth,
         "p1_phone": _f("lessor_phone1") or _f("lessor_phone2"),
+        "p1_2_address": _f("lessor2_address") if has_co_lessor else "",
+        "p1_2_name": _f("lessor2_name") if has_co_lessor else "",
+        "p1_2_birth": p1_2_birth if has_co_lessor else "",
+        "p1_2_phone": (_f("lessor2_phone1") or _f("lessor2_phone2")) if has_co_lessor else "",
         "p2_address": _f("lessee_address"),
         "p2_name": _f("lessee_name"),
         "p2_birth": p2_birth,
         "p2_phone": _f("lessee_phone1") or _f("lessee_phone2"),
+        "p2_2_address": _f("lessee2_address") if has_co_lessee else "",
+        "p2_2_name": _f("lessee2_name") if has_co_lessee else "",
+        "p2_2_birth": p2_2_birth if has_co_lessee else "",
+        "p2_2_phone": (_f("lessee2_phone1") or _f("lessee2_phone2")) if has_co_lessee else "",
         "broker1_reg_no": _f("broker1_reg_no"),
         "broker1_rep": _f("broker1_rep"),
         "broker1_office": _f("broker1_office"),
