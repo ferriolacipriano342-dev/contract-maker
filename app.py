@@ -1754,11 +1754,23 @@ def _empty_form_values() -> dict[str, Any]:
         "lessor_phone1": "",
         "lessor_phone2": "",
         "lessor_name": "",
+        "use_co_lessor": False,
+        "lessor2_address": "",
+        "lessor2_rrn": "",
+        "lessor2_phone1": "",
+        "lessor2_phone2": "",
+        "lessor2_name": "",
         "lessee_address": "",
         "lessee_rrn": "",
         "lessee_phone1": "",
         "lessee_phone2": "",
         "lessee_name": "",
+        "use_co_lessee": False,
+        "lessee2_address": "",
+        "lessee2_rrn": "",
+        "lessee2_phone1": "",
+        "lessee2_phone2": "",
+        "lessee2_name": "",
         "broker1_office": "",
         "broker1_address": "",
         "broker1_rep": "",
@@ -2273,7 +2285,18 @@ def apply_loaded_payload(
     _purge_old_widget_keys()
     st.session_state["_form_nonce"] = int(st.session_state.get("_form_nonce", 0)) + 1
     merged = _empty_form_values()
-    merged.update(payload.get("form_data", {}))
+    loaded_form_data = payload.get("form_data", {}) or {}
+    merged.update(loaded_form_data)
+    if "use_co_lessor" not in loaded_form_data:
+        merged["use_co_lessor"] = any(
+            str(merged.get(k, "")).strip()
+            for k in ("lessor2_address", "lessor2_rrn", "lessor2_phone1", "lessor2_phone2", "lessor2_name")
+        )
+    if "use_co_lessee" not in loaded_form_data:
+        merged["use_co_lessee"] = any(
+            str(merged.get(k, "")).strip()
+            for k in ("lessee2_address", "lessee2_rrn", "lessee2_phone1", "lessee2_phone2", "lessee2_name")
+        )
     st.session_state["_form_data"] = merged
     disc_merged = get_empty_disclosure_data(get_default_disclosure_type(contract_type), contract_type)
     if isinstance(payload.get("disclosure_data"), dict):
@@ -4824,12 +4847,50 @@ def main() -> None:
             else:
                 rendered_clauses = render_clause_selector(selected_type, type_cfg, live_form)
 
-        # ④ 당사자 인적사항 (AI로 당사자 정보 추출 시 자동 펼침)
+        # ④ 당사자 인적사항 (기본 단독 명의 / 각 당사자별 독립 [공동명의] 버튼으로 공동 당사자 추가·해제)
+        def _toggle_co_party(flag_key: str, prefix: str, enable: bool) -> None:
+            fd = dict(st.session_state.get("_form_data", _empty_form_values()))
+            fd[flag_key] = enable
+            nonce_cur = st.session_state.get("_form_nonce", 0)
+            if not enable:
+                for suf in ("address", "rrn", "phone1", "phone2", "name"):
+                    f_name = f"{prefix}_{suf}"
+                    fd[f_name] = ""
+                    st.session_state[f"f_{nonce_cur}_{f_name}"] = ""
+            st.session_state["_form_data"] = fd
+            st.session_state["_expand_party_section"] = True
+
+        use_co_lessor = bool(live_form.get("use_co_lessor", False))
+        use_co_lessee = bool(live_form.get("use_co_lessee", False))
+        party_nonce = st.session_state["_form_nonce"]
+
         with st.container(key="sec_party"), st.expander(
             f"④ 당사자 인적사항 ({p1_role} / {p2_role})",
             expanded=bool(st.session_state.get("_expand_party_section", False)),
         ):
-            st.markdown(f"**{p1_role}**")
+            p1_h_l, p1_h_r = st.columns([2.2, 1.4], gap="small")
+            with p1_h_l:
+                st.markdown(f"**{p1_role}**")
+            with p1_h_r:
+                if not use_co_lessor:
+                    st.button(
+                        "➕ 공동명의",
+                        key=f"btn_co_lessor_on_{party_nonce}",
+                        on_click=_toggle_co_party,
+                        args=("use_co_lessor", "lessor2", True),
+                        use_container_width=True,
+                        help=f"공동{p1_role} 입력란 및 계약서 행을 추가합니다.",
+                    )
+                else:
+                    st.button(
+                        "✕ 공동명의 해제",
+                        key=f"btn_co_lessor_off_{party_nonce}",
+                        on_click=_toggle_co_party,
+                        args=("use_co_lessor", "lessor2", False),
+                        use_container_width=True,
+                        help=f"공동{p1_role} 입력란과 계약서 행을 숨기고 입력 내용을 초기화합니다.",
+                    )
+
             live_form["lessor_address"] = st.text_input(f"{p1_role} 주소", key=_wkey("lessor_address"))
             l1, l2 = st.columns(2)
             with l1:
@@ -4846,8 +4907,52 @@ def main() -> None:
             with l4:
                 live_form["lessor_phone2"] = st.text_input(f"{p1_role} 전화2", key=_wkey("lessor_phone2"))
 
+            live_form["use_co_lessor"] = use_co_lessor
+            if use_co_lessor:
+                st.markdown(f"**공동{p1_role}**")
+                live_form["lessor2_address"] = st.text_input(f"공동{p1_role} 주소", key=_wkey("lessor2_address"))
+                l2_1, l2_2 = st.columns(2)
+                with l2_1:
+                    live_form["lessor2_name"] = st.text_input(f"공동{p1_role} 성명", key=_wkey("lessor2_name"))
+                with l2_2:
+                    live_form["lessor2_rrn"] = st.text_input(
+                        f"공동{p1_role} 주민(사업자)번호", key=_wkey("lessor2_rrn"), placeholder="000000-0000000"
+                    )
+                l2_3, l2_4 = st.columns(2)
+                with l2_3:
+                    live_form["lessor2_phone1"] = st.text_input(
+                        f"공동{p1_role} 전화1", key=_wkey("lessor2_phone1"), placeholder="010-0000-0000"
+                    )
+                with l2_4:
+                    live_form["lessor2_phone2"] = st.text_input(f"공동{p1_role} 전화2", key=_wkey("lessor2_phone2"))
+            else:
+                for suf in ("address", "rrn", "phone1", "phone2", "name"):
+                    live_form[f"lessor2_{suf}"] = ""
+
             st.markdown("---")
-            st.markdown(f"**{p2_role}**")
+            p2_h_l, p2_h_r = st.columns([2.2, 1.4], gap="small")
+            with p2_h_l:
+                st.markdown(f"**{p2_role}**")
+            with p2_h_r:
+                if not use_co_lessee:
+                    st.button(
+                        "➕ 공동명의",
+                        key=f"btn_co_lessee_on_{party_nonce}",
+                        on_click=_toggle_co_party,
+                        args=("use_co_lessee", "lessee2", True),
+                        use_container_width=True,
+                        help=f"공동{p2_role} 입력란 및 계약서 행을 추가합니다.",
+                    )
+                else:
+                    st.button(
+                        "✕ 공동명의 해제",
+                        key=f"btn_co_lessee_off_{party_nonce}",
+                        on_click=_toggle_co_party,
+                        args=("use_co_lessee", "lessee2", False),
+                        use_container_width=True,
+                        help=f"공동{p2_role} 입력란과 계약서 행을 숨기고 입력 내용을 초기화합니다.",
+                    )
+
             live_form["lessee_address"] = st.text_input(f"{p2_role} 주소", key=_wkey("lessee_address"))
             t1, t2 = st.columns(2)
             with t1:
@@ -4863,6 +4968,28 @@ def main() -> None:
                 )
             with t4:
                 live_form["lessee_phone2"] = st.text_input(f"{p2_role} 전화2", key=_wkey("lessee_phone2"))
+
+            live_form["use_co_lessee"] = use_co_lessee
+            if use_co_lessee:
+                st.markdown(f"**공동{p2_role}**")
+                live_form["lessee2_address"] = st.text_input(f"공동{p2_role} 주소", key=_wkey("lessee2_address"))
+                t2_1, t2_2 = st.columns(2)
+                with t2_1:
+                    live_form["lessee2_name"] = st.text_input(f"공동{p2_role} 성명", key=_wkey("lessee2_name"))
+                with t2_2:
+                    live_form["lessee2_rrn"] = st.text_input(
+                        f"공동{p2_role} 주민(사업자)번호", key=_wkey("lessee2_rrn"), placeholder="000000-0000000"
+                    )
+                t2_3, t2_4 = st.columns(2)
+                with t2_3:
+                    live_form["lessee2_phone1"] = st.text_input(
+                        f"공동{p2_role} 전화1", key=_wkey("lessee2_phone1"), placeholder="010-0000-0000"
+                    )
+                with t2_4:
+                    live_form["lessee2_phone2"] = st.text_input(f"공동{p2_role} 전화2", key=_wkey("lessee2_phone2"))
+            else:
+                for suf in ("address", "rrn", "phone1", "phone2", "name"):
+                    live_form[f"lessee2_{suf}"] = ""
 
         # ⑤ 개업공인중개사 정보
         with st.container(key="sec_broker"), st.expander("⑤ 개업공인중개사 정보 (공동중개 지원)", expanded=False):
