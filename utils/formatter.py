@@ -7,7 +7,70 @@ import re
 from datetime import date, datetime
 from typing import Any
 
-from modules.party_helpers import format_korean_id_number, format_korean_phone
+
+def format_korean_id_number(value: str) -> str:
+    """주민등록번호(13자리: 000000-0000000) 및 사업자등록번호(10자리: 000-00-00000) 자동 서식."""
+    raw = str(value or "").strip()
+    if not raw:
+        return ""
+
+    # 마스킹된 주민번호(예: 7501011****** 또는 750101-1******) 보존 및 하이픈 보정
+    if "*" in raw:
+        compact = re.sub(r"[\s\-]", "", raw)
+        m_mask = re.fullmatch(r"(\d{6})([0-9\*]{7})", compact)
+        if m_mask:
+            return f"{m_mask.group(1)}-{m_mask.group(2)}"
+        return raw
+
+    # 한글 등 일반 메모 문자가 섞여 있으면 원본 보존
+    if re.search(r"[^\d\s\-\.]", raw):
+        return raw
+
+    digits = re.sub(r"\D", "", raw)
+    if len(digits) == 13:
+        return f"{digits[:6]}-{digits[6:]}"
+    if len(digits) == 10:
+        return f"{digits[:3]}-{digits[3:5]}-{digits[5:]}"
+    return raw
+
+
+def format_korean_phone(value: str) -> str:
+    """한국 전화번호(서울 02 / 휴대폰·지역번호 / 8자리 대표번호) 자동 하이픈 서식."""
+    raw = str(value or "").strip()
+    if not raw:
+        return ""
+
+    # 한글/영문 등 메모 텍스트가 포함된 경우(예: "010-1234-5678 (담당자)") 원본 보존
+    if re.search(r"[^\d\s\-\.\(\)]", raw):
+        return raw
+
+    digits = re.sub(r"\D", "", raw)
+    if not digits:
+        return raw
+
+    # 서울 지역번호 (02): 9자리(02-000-0000), 10자리(02-0000-0000)
+    if digits.startswith("02"):
+        if len(digits) == 9:
+            return f"{digits[:2]}-{digits[2:5]}-{digits[5:]}"
+        if len(digits) == 10:
+            return f"{digits[:2]}-{digits[2:6]}-{digits[6:]}"
+        return raw
+
+    # 8자리 대표번호 (1588, 1544, 1644, 1800 등)
+    if len(digits) == 8 and digits[0] == "1":
+        return f"{digits[:4]}-{digits[4:]}"
+
+    # 휴대폰 및 일반 지역번호 (010, 031, 032, 051, 070 등): 10자리(3-3-4), 11자리(3-4-4)
+    if len(digits) == 10:
+        return f"{digits[:3]}-{digits[3:6]}-{digits[6:]}"
+    if len(digits) == 11:
+        return f"{digits[:3]}-{digits[3:7]}-{digits[7:]}"
+
+    # 12자리 안심번호 (0507 등): 4-4-4
+    if len(digits) == 12 and digits.startswith("050"):
+        return f"{digits[:4]}-{digits[4:8]}-{digits[8:]}"
+
+    return raw
 
 # A4 1장 본문 특약란 최대 허용 줄 수 / 항목 수 (초과 시 별지 자동 분리)
 # 단독 명의 기본 10줄 유지, 공동명의 행 추가 수(1쪽/양쪽)에 따라 동적 보정
