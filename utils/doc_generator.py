@@ -18,7 +18,13 @@ from typing import Any
 
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 
-from utils.formatter import CONTRACT_TYPE_META, get_type_meta
+from utils.formatter import (
+    CONTRACT_TYPE_META,
+    OFFICETEL_TYPES,
+    SALE_BUILDING_TYPES,
+    WOLSE_TYPES,
+    get_type_meta,
+)
 from utils.hwpx_helper import (
     extract_hwpx_placeholders,
     render_hwpx,
@@ -177,12 +183,8 @@ def _docx_intro_and_articles(contract_type: str) -> tuple[str, str, list[str]]:
             ],
         )
 
-    if contract_type in ("real_estate_sale", "apartment_sale", "commercial_sale"):
-        target_name = (
-            "아파트"
-            if contract_type == "apartment_sale"
-            else ("상가건물" if contract_type == "commercial_sale" else "부동산")
-        )
+    if contract_type in SALE_BUILDING_TYPES:
+        target_name = get_type_meta(contract_type).get("object_name", "부동산")
         return (
             f"아래 {target_name}에 대하여 매도인과 매수인은 합의하에 다음과 같이 매매계약을 체결한다.",
             "2. 계약내용  제1조 [매매대금 및 지급시기] 매수인은 매매대금을 아래와 같이 지불하기로 한다.",
@@ -196,9 +198,10 @@ def _docx_intro_and_articles(contract_type: str) -> tuple[str, str, list[str]]:
             ],
         )
 
-    if contract_type == "housing_wolse":
+    if contract_type in WOLSE_TYPES:
+        target_name = get_type_meta(contract_type).get("object_name", "주택")
         return (
-            "아래 부동산에 대하여 임대인과 임차인은 합의하에 다음과 같이 주택 임대차(월세) 계약을 체결한다.",
+            f"아래 {target_name}에 대하여 임대인과 임차인은 합의하에 다음과 같이 {target_name} 임대차(월세) 계약을 체결한다.",
             "2. 계약내용  제1조 [보증금·차임 및 관리비] 위 부동산의 보증금, 월 차임 및 관리비를 아래와 같이 약정한다.",
             [
                 "위 제1조의 보증금은 개업공인중개사의 입회하에 지불하기로 한다.",
@@ -252,8 +255,9 @@ def _docx_intro_and_articles(contract_type: str) -> tuple[str, str, list[str]]:
             ],
         )
 
+    target_name = get_type_meta(contract_type).get("object_name", "주택")
     return (
-        "아래 부동산에 대하여 임대인과 임차인은 합의하에 다음과 같이 임대차계약을 체결한다.",
+        f"아래 {target_name}에 대하여 임대인과 임차인은 합의하에 다음과 같이 {target_name} 전세 계약을 체결한다.",
         "2. 계약내용  제1조 [보증금 및 지불시기] 위 부동산의 임대차에 관하여 보증금과 지불시기를 다음과 같이 약정한다.",
         [
             "위 제1항의 보증금은 개업공인중개사의 입회하에 지불하기로 한다.",
@@ -469,12 +473,16 @@ def create_docx_template(
         _style_cell_text(t1.cell(2, 2), "{{ building_structure }}", rgb=b_rgb)
         _style_cell_text(t1.cell(2, 3), "용도", bold=True, size_pt=7.2, align="center", shade=h_fill, rgb=l_rgb)
         _style_cell_text(t1.cell(2, 4), "{{ building_use }}", rgb=b_rgb)
-        _style_cell_text(t1.cell(2, 5), "면적", bold=True, size_pt=7.2, align="center", shade=h_fill, rgb=l_rgb)
+        is_officetel = contract_type in OFFICETEL_TYPES
+        _style_cell_text(t1.cell(2, 5), "공급면적" if is_officetel else "면적", bold=True, size_pt=7.2, align="center", shade=h_fill, rgb=l_rgb)
         _style_cell_text(t1.cell(2, 6), "{{ building_area }} ㎡", align="right", rgb=b_rgb)
-        part_lbl = "매매대상" if contract_type in ("real_estate_sale", "apartment_sale", "commercial_sale") else "임대할부분"
+        if contract_type in SALE_BUILDING_TYPES:
+            part_lbl = "매매호실" if is_officetel else "매매대상"
+        else:
+            part_lbl = "임대호실" if is_officetel else "임대할부분"
         _style_cell_text(t1.cell(3, 0), part_lbl, bold=True, size_pt=7.2, align="center", shade=h_fill, rgb=l_rgb)
         _style_cell_text(t1.cell(3, 1), "{{ lease_part }}", bold=True, rgb=b_rgb)
-        _style_cell_text(t1.cell(3, 5), "면적", bold=True, size_pt=7.2, align="center", shade=h_fill, rgb=l_rgb)
+        _style_cell_text(t1.cell(3, 5), "전용면적" if is_officetel else "면적", bold=True, size_pt=7.2, align="center", shade=h_fill, rgb=l_rgb)
         _style_cell_text(t1.cell(3, 6), "{{ lease_area }} ㎡", align="right", rgb=b_rgb)
 
     # ② 대금 및 지급시기 표 (핵심 금액 9.5pt Bold, 잔금일 9.0pt Bold 강조)
@@ -491,7 +499,7 @@ def create_docx_template(
         (meta["amount_label"], "ㅡ금 {{ deposit_kr }}", "원정 ({{ deposit_won }})", None, True, False),
         ("계 약 금", "ㅡ금 {{ down_payment_kr }}", "원정은 계약시에 지불하고 영수함.", "{{ down_receipt_person }} (인)", True, False),
     ]
-    if contract_type in ("real_estate_sale", "apartment_sale", "commercial_sale"):
+    if contract_type in SALE_BUILDING_TYPES:
         pay_rows.append(("융자승계", "ㅡ금 {{ loan_assumption_kr }}", "원정은 매수인이 금융기관 대출 채무를 승계함.", None, False, False))
         pay_rows.append(("보증금승계", "ㅡ금 {{ lease_deposit_assumption_kr }}", "원정은 현 임차인의 임대차보증금을 승계함.", None, False, False))
     elif contract_type in ("land_sale", "farmland_sale"):
@@ -500,7 +508,7 @@ def create_docx_template(
     pay_rows.append(("중 도 금", "ㅡ금 {{ interim_payment_kr }}", "원정은 {{ interim_year }} 년 {{ interim_month }} 월 {{ interim_day }} 일에 지불하며,", None, False, False))
     pay_rows.append(("잔  금", "ㅡ금 {{ balance_kr }}", "원정은 {{ balance_year }}년 {{ balance_month }}월 {{ balance_day }}일에 지불한다.", None, True, True))
 
-    if contract_type == "housing_wolse":
+    if contract_type in WOLSE_TYPES:
         pay_rows.append(("월 차 임", "ㅡ금 {{ monthly_rent_kr }}", "원정은 매월 {{ monthly_rent_day }}일 ({{ rent_pay_type }}) 지급한다.", None, True, True))
         pay_rows.append(("관 리 비", "ㅡ금 {{ management_fee_kr }}", "원정 ({{ management_fee_note }})", None, False, False))
     elif contract_type == "commercial_lease":
@@ -681,7 +689,7 @@ def create_docx_template(
     return target
 
 
-DOCX_SCHEMA_VERSION = "v3_co_parties_dynamic_no_num"
+DOCX_SCHEMA_VERSION = "v4_property_deal_2step"
 
 
 def ensure_templates(force_rebuild_docx: bool = False) -> None:
@@ -1023,8 +1031,352 @@ def generate_bundle_pdf(contract_context: dict[str, Any], disc_context: dict[str
     return generate_pdf_from_html(html_str)
 
 
-def generate_docx(context: dict[str, Any]) -> bytes:
-    """선택된 계약 유형, 컬러/흑백, 공동명의 ON/OFF 상태에 맞는 정식 .docx를 생성한다."""
+def _append_disclosure_section_to_docx(docx_bytes: bytes, disc_context: dict[str, Any]) -> bytes:
+    """계약서 .docx 뒤에 실시간 연동된 '중개대상물 확인·설명서' 표준 표를 추가한다."""
+    from docx import Document
+    from docx.enum.text import WD_ALIGN_PARAGRAPH
+    from docx.shared import Mm, Pt, RGBColor
+
+    doc = Document(io.BytesIO(docx_bytes))
+    doc.add_page_break()
+
+    pal = _palette(str(disc_context.get("color_mode", "color")))
+    hdr_fill = pal["header_fill"]
+    disc_meta = disc_context.get("disc_meta") or {}
+    disc_type = str(disc_context.get("disc_type", "residential"))
+    dc = lambda k: str(disc_context.get(k, "") or "")
+
+    # 상단 법정 서식 메타 + 제목
+    p_meta = doc.add_paragraph()
+    p_meta.paragraph_format.space_before = Pt(0)
+    p_meta.paragraph_format.space_after = Pt(2)
+    r_m = p_meta.add_run(
+        f"■ 공인중개사법 시행규칙 [{disc_meta.get('form_no', '별지 제20호서식')}] <{disc_meta.get('revised_date', '')}>"
+    )
+    r_m.font.size = Pt(7.5)
+    r_m.font.color.rgb = RGBColor(71, 85, 105)
+    _apply_korean_font(r_m)
+
+    p_title = doc.add_paragraph()
+    p_title.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    p_title.paragraph_format.space_before = Pt(2)
+    p_title.paragraph_format.space_after = Pt(3)
+    r_t = p_title.add_run(f"중개대상물 {disc_meta.get('label', '확인·설명서')}")
+    r_t.bold = True
+    r_t.font.size = Pt(13)
+    r_t.font.color.rgb = RGBColor(*pal["title_rgb"])
+    _apply_korean_font(r_t)
+
+    # 상단 유형·거래형태 체크박스 요약
+    if disc_type == "residential":
+        sub_line = (
+            f"주택 유형: {dc('chk_house_single')} 단독주택   {dc('chk_house_multi')} 공동주택   "
+            f"{dc('chk_house_officetel')} 주거용 오피스텔\n"
+            f"거래 형태: {dc('chk_deal_sale')} 매매·교환   {dc('chk_deal_lease')} 임대"
+        )
+    elif disc_type == "non_residential":
+        sub_line = (
+            f"{dc('chk_nonres_office')} 업무용   {dc('chk_nonres_comm')} 상업용   "
+            f"{dc('chk_nonres_ind')} 공업용   {dc('chk_nonres_other')} 그 밖의 경우   |   "
+            f"{dc('chk_deal_sale')} 매매·교환   {dc('chk_deal_lease')} 임대"
+        )
+    else:
+        sub_line = f"거래 형태: {dc('chk_deal_sale')} 매매·교환   {dc('chk_deal_lease')} 임대"
+
+    p_sub = doc.add_paragraph()
+    p_sub.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    p_sub.paragraph_format.space_before = Pt(0)
+    p_sub.paragraph_format.space_after = Pt(5)
+    r_s = p_sub.add_run(sub_line)
+    r_s.bold = True
+    r_s.font.size = Pt(8.5)
+    r_s.font.color.rgb = RGBColor(*pal["body_rgb"])
+    _apply_korean_font(r_s)
+
+    def _add_sec_heading(text: str) -> None:
+        p = doc.add_paragraph()
+        p.paragraph_format.space_before = Pt(4)
+        p.paragraph_format.space_after = Pt(2)
+        r = p.add_run(text)
+        r.bold = True
+        r.font.size = Pt(9.2)
+        r.font.color.rgb = RGBColor(*pal["title_rgb"])
+        _apply_korean_font(r)
+
+    def _kv_table(rows_data: list[tuple[str, str, str, str]]) -> None:
+        tbl = doc.add_table(rows=len(rows_data), cols=4)
+        _set_table_borders(tbl, pal["outer_border"], pal["inner_border"])
+        col_w = [Mm(31), Mm(57), Mm(31), Mm(57)]
+        for r_idx, (k1, v1, k2, v2) in enumerate(rows_data):
+            row = tbl.rows[r_idx]
+            for c_idx, w in enumerate(col_w):
+                row.cells[c_idx].width = w
+            if k2 == "__SPAN__":
+                row.cells[1].merge(row.cells[3])
+                _style_cell_text(row.cells[0], k1, bold=True, size_pt=7.8, align="center", shade=hdr_fill, rgb=pal["label_rgb"])
+                _style_cell_text(row.cells[1], v1, bold=False, size_pt=7.8, align="left", rgb=pal["body_rgb"])
+            else:
+                _style_cell_text(row.cells[0], k1, bold=True, size_pt=7.8, align="center", shade=hdr_fill, rgb=pal["label_rgb"])
+                _style_cell_text(row.cells[1], v1, bold=False, size_pt=7.8, align="left", rgb=pal["body_rgb"])
+                _style_cell_text(row.cells[2], k2, bold=True, size_pt=7.8, align="center", shade=hdr_fill, rgb=pal["label_rgb"])
+                _style_cell_text(row.cells[3], v2, bold=False, size_pt=7.8, align="left", rgb=pal["body_rgb"])
+
+    # 확인·설명 근거자료 및 대상물건 상태 자료요구 사항
+    _add_sec_heading("■ 확인·설명 근거자료 및 자료요구 사항")
+    ev_other_val = dc("evidence_other") or "            "
+    if disc_type == "residential":
+        ev_line = (
+            f"{dc('chk_ev_reg_cert')} 등기권리증  {dc('chk_ev_registry')} 등기사항증명서  "
+            f"{dc('chk_ev_trust')} 신탁원부  {dc('chk_ev_land')} 토지대장  "
+            f"{dc('chk_ev_bldg')} 건축물대장  {dc('chk_ev_cadastral')} 지적도  "
+            f"{dc('chk_ev_forest')} 임야도  {dc('chk_ev_useplan')} 토지이용계획확인서\n"
+            f"{dc('chk_ev_fixeddate')} 확정일자 부여현황  {dc('chk_ev_resident')} 전입세대확인서  "
+            f"{dc('chk_ev_nat_tax')} 국세납세증명서  {dc('chk_ev_loc_tax')} 지방세납세증명서  "
+            f"{dc('chk_ev_other')} 그 밖의 자료({ev_other_val})"
+        )
+    else:
+        ev_line = (
+            f"{dc('chk_ev_reg_cert')} 등기권리증  {dc('chk_ev_registry')} 등기사항증명서  "
+            f"{dc('chk_ev_trust')} 신탁원부  {dc('chk_ev_land')} 토지대장  "
+            f"{dc('chk_ev_bldg')} 건축물대장  {dc('chk_ev_cadastral')} 지적도  "
+            f"{dc('chk_ev_forest')} 임야도  {dc('chk_ev_useplan')} 토지이용계획확인서\n"
+            f"{dc('chk_ev_fixeddate')} 확정일자 부여현황  {dc('chk_ev_resident')} 전입세대확인서  "
+            f"{dc('chk_ev_nat_tax')} 국세납세증명서  {dc('chk_ev_loc_tax')} 지방세납세증명서  "
+            f"{dc('chk_ev_other')} 그 밖의 자료({ev_other_val})"
+        )
+    _kv_table([
+        ("확인·설명 근거자료 등", ev_line, "__SPAN__", ""),
+        ("상태 자료요구 사항", dc("material_request_note"), "__SPAN__", ""),
+    ])
+
+    # ① 대상물건의 표시
+    _add_sec_heading("Ⅰ. 대상물건의 표시 · 권리관계 · 공법상 규제")
+    prop_rows: list[tuple[str, str, str, str]] = [
+        ("소재지 (동·호수)", dc("address"), "__SPAN__", ""),
+        ("토지 면적(㎡)", dc("land_area"), "공부상 지목", dc("land_category")),
+        ("실제 이용 상태", dc("actual_land_status"), "용도지역", dc("land_zoning")),
+    ]
+    if disc_type != "land":
+        viol_txt = f"{dc('chk_viol_bad')} 위반  {dc('chk_viol_ok')} 적법"
+        if dc("violation_detail"):
+            viol_txt += f" ({dc('violation_detail')})"
+        prop_rows.extend([
+            ("전용면적(㎡)", dc("net_area"), "대지지분(㎡)", dc("land_share")),
+            ("건축물 구조", dc("building_structure"), "대장상 용도", dc("building_use")),
+            ("실제 용도", dc("actual_building_use"), "준공년도", dc("completion_year")),
+            ("위반건축물 여부", viol_txt, "방향 / 기준", f"{dc('direction')} ({dc('direction_basis')})" if dc("direction_basis") else dc("direction")),
+        ])
+    prop_rows.extend([
+        ("토지 소유권", dc("land_ownership"), "토지 소유권 외 권리", dc("land_other_rights")),
+    ])
+    if disc_type != "land":
+        prop_rows.append(("건축물 소유권", dc("building_ownership"), "건축물 소유권 외 권리", dc("building_other_rights")))
+    if disc_type == "residential":
+        prop_rows.append((
+            "신탁 · 공동담보",
+            f"신탁: {dc('chk_trust_yes')} 확인 {dc('chk_trust_none')} 해당없음 / 공동담보: {dc('chk_jm_yes')} 확인 {dc('chk_jm_none')} 해당없음",
+            "계약갱신요구권",
+            f"{dc('chk_renew_yes')} 확인 {dc('chk_renew_no')} 미확인 {dc('chk_renew_na')} 해당없음",
+        ))
+    prop_rows.extend([
+        ("용도지구 / 구역", f"{dc('land_use_district')} / {dc('land_use_zone')}".strip(" /"), "건폐율 / 용적률", f"{dc('building_coverage_limit')}% / {dc('floor_area_ratio_limit')}%"),
+        (
+            "허가·투기지역",
+            f"{dc('chk_permit_zone')} 토지거래허가구역  {dc('chk_spec_land')} 토지투기  {dc('chk_spec_house')} 주택투기  {dc('chk_spec_over')} 투기과열지구",
+            "기타 거래규제",
+            dc("other_use_restrictions"),
+        ),
+    ])
+    if disc_type == "residential":
+        prop_rows.extend([
+            (
+                "임대차 확인사항",
+                f"확정일자({dc('chk_fd_sub')}제출 {dc('chk_fd_agree')}열람 {dc('chk_fd_exp')}설명) / 세금체납({dc('chk_tx_sub')}제출 {dc('chk_tx_agree')}열람 {dc('chk_tx_exp')}설명)",
+                "전입세대 확인서",
+                f"{dc('chk_res_yes')} 확인 {dc('chk_res_no')} 미확인 {dc('chk_res_na')} 해당없음",
+            ),
+            (
+                "최우선변제금",
+                f"소액임차인 {dc('small_tenant_limit')}만원 이하 / 최우선변제 {dc('priority_repay_amount')}만원 이하",
+                "민간임대 등록",
+                f"{dc('chk_pr_none')} 미등록 / 기간: {dc('private_rental_period')} 개시: {dc('private_rental_start_date')}",
+            ),
+        ])
+    road_txt = (
+        f"({dc('road_width_1') or '-'}m×{dc('road_width_2') or '-'}m) {dc('chk_road_paved')} 포장 {dc('chk_road_unpaved')} 비포장 / "
+        f"접근성 {dc('chk_access_easy')} 용이 {dc('chk_access_hard')} 불편"
+    )
+    trans_txt = (
+        f"버스: {dc('bus_stop')}({dc('bus_min')}분) / 지하철: {dc('subway_station')}({dc('subway_min')}분)"
+    )
+    prop_rows.append(("도로 · 접근성", road_txt, "대중교통", trans_txt))
+    if disc_type != "land":
+        prop_rows.append((
+            "주차장 · 경비·관리",
+            f"주차({dc('chk_park_none')}없음 {dc('chk_park_priv')}전용 {dc('chk_park_pub')}공동 {dc('chk_park_other')}기타) / "
+            f"경비실({dc('chk_sec_yes')}있음 {dc('chk_sec_no')}없음) / 관리({dc('chk_mgmt_out')}위탁 {dc('chk_mgmt_self')}자체)",
+            "비선호시설(1km)",
+            f"{dc('chk_undes_no')} 없음 {dc('chk_undes_yes')} 있음 {dc('undesirable_detail')}".strip(),
+        ))
+    else:
+        prop_rows.append((
+            "비선호시설(1km)",
+            f"{dc('chk_undes_no')} 없음 {dc('chk_undes_yes')} 있음 {dc('undesirable_detail')}".strip(),
+            "__SPAN__",
+            "",
+        ))
+    _kv_table(prop_rows)
+
+    # Ⅱ. 세부 확인사항 (실제 권리관계 · 시설물 · 벽면/바닥/도배 · 환경 · 현장안내)
+    _add_sec_heading("Ⅱ. 개업공인중개사 세부 확인사항")
+    detail_rows: list[tuple[str, str, str, str]] = [
+        ("실제 권리관계", dc("unrecorded_rights_note"), "__SPAN__", ""),
+    ]
+    if disc_type != "land":
+        detail_rows.extend([
+            (
+                "수도 · 전기 · 가스",
+                f"파손({dc('chk_wd_no')}없음 {dc('chk_wd_yes')}있음) 용수({dc('chk_wp_ok')}정상 {dc('chk_wp_low')}부족) / "
+                f"전기({dc('chk_el_ok')}정상 {dc('chk_el_rep')}교체) / 가스({dc('chk_gas_city')}도시가스 {dc('chk_gas_other')}기타)",
+                "난방 · 승강기 · 배수",
+                f"난방({dc('chk_hs_cent')}중앙 {dc('chk_hs_ind')}개별 {dc('chk_hs_dist')}지역 · {dc('chk_ho_ok')}정상 {dc('chk_ho_rep')}수선) / "
+                f"승강기({dc('chk_ev_yes')}있음 {dc('chk_ev_no')}없음) / 배수({dc('chk_dr_ok')}정상 {dc('chk_dr_rep')}수선)",
+            ),
+            (
+                "벽면 · 바닥 · 도배",
+                f"균열({dc('chk_wc_no')}없음 {dc('chk_wc_yes')}있음) 누수({dc('chk_wl_no')}없음 {dc('chk_wl_yes')}있음) / "
+                f"바닥({dc('chk_fl_clean')}깨끗 {dc('chk_fl_norm')}보통 {dc('chk_fl_rep')}수리) / "
+                f"도배({dc('chk_wp_clean')}깨끗 {dc('chk_wp_norm')}보통 {dc('chk_wp_need')}필요)",
+                "환경 · 현장안내",
+                f"일조({dc('chk_sun_rich')}풍부 {dc('chk_sun_norm')}보통 {dc('chk_sun_poor')}불충분) 소음({dc('chk_ns_low')}작음 {dc('chk_ns_norm')}보통 {dc('chk_ns_high')}심함) "
+                f"진동({dc('chk_vb_low')}작음 {dc('chk_vb_norm')}보통 {dc('chk_vb_high')}심함) / "
+                f"안내({dc('chk_sg_open')}개업 {dc('chk_sg_assoc')}소속 {dc('chk_sg_assist')}보조원 {dc('chk_sg_na')}해당없음)",
+            ),
+        ])
+    _kv_table(detail_rows)
+
+    # Ⅲ. 거래예정금액 · 관리비 · 중개보수
+    _add_sec_heading("Ⅲ. 거래예정금액 · 관리비 · 중개보수")
+    money_rows: list[tuple[str, str, str, str]] = [
+        ("거래예정금액", dc("expected_amount_str"), "__SPAN__", ""),
+        ("개별공시지가(㎡당)", dc("official_land_price"), "건물(주택)공시가격", dc("official_building_price")),
+    ]
+    if disc_type != "land":
+        mgmt_txt = f"총 {dc('mgmt_fee_total') or '-'} / 공동 {dc('mgmt_fee_common') or '-'}"
+        if dc("mgmt_fee_included_other"):
+            mgmt_txt += f" ({dc('mgmt_fee_included_other')})"
+        money_rows.append(("관리비 사항", mgmt_txt, "__SPAN__", ""))
+    if dc("acq_tax_rate") or dc("rural_tax_rate") or dc("edu_tax_rate"):
+        money_rows.append((
+            "취득 시 조세",
+            f"취득세 {dc('acq_tax_rate')}% / 농어촌특별세 {dc('rural_tax_rate')}% / 지방교육세 {dc('edu_tax_rate')}%",
+            "__SPAN__",
+            "",
+        ))
+    money_rows.extend([
+        ("중개보수", dc("fee_amount_str"), "실비 / 합계", f"{dc('actual_expenses_str') or '-'} / {dc('fee_total_str') or '-'}"),
+        ("산출내역", dc("fee_formula"), "지급시기", dc("fee_payment_timing")),
+    ])
+    _kv_table(money_rows)
+
+    # ③ 하단 서명·날인란 (당사자·공동명의·개업공인중개사 1·2)
+    _add_sec_heading(
+        f"Ⅲ. 확인·설명 서명 및 날인   ({dc('sign_year')}년 {dc('sign_month')}월 {dc('sign_day')}일)"
+    )
+    sig_entries: list[tuple[str, str, str, str, str]] = [
+        ("매도인\n(임대인)", dc("p1_address"), dc("p1_name"), dc("p1_birth"), dc("p1_phone")),
+    ]
+    if disc_context.get("has_co_lessor"):
+        sig_entries.append(
+            ("공동매도인\n(공동임대인)", dc("p1_2_address"), dc("p1_2_name"), dc("p1_2_birth"), dc("p1_2_phone"))
+        )
+    sig_entries.append(
+        ("매수인\n(임차인)", dc("p2_address"), dc("p2_name"), dc("p2_birth"), dc("p2_phone"))
+    )
+    if disc_context.get("has_co_lessee"):
+        sig_entries.append(
+            ("공동매수인\n(공동임차인)", dc("p2_2_address"), dc("p2_2_name"), dc("p2_2_birth"), dc("p2_2_phone"))
+        )
+
+    broker_entries = [
+        (
+            "개업\n공인중개사",
+            dc("broker1_reg_no"),
+            dc("broker1_rep"),
+            dc("broker1_office"),
+            dc("broker1_associate"),
+            dc("broker1_address"),
+            dc("broker1_phone"),
+        ),
+        (
+            "개업\n공인중개사",
+            dc("broker2_reg_no"),
+            dc("broker2_rep"),
+            dc("broker2_office"),
+            dc("broker2_associate"),
+            dc("broker2_address"),
+            dc("broker2_phone"),
+        ),
+    ]
+
+    total_sig_rows = len(sig_entries) * 2 + len(broker_entries) * 3
+    sig_tbl = doc.add_table(rows=total_sig_rows, cols=5)
+    _set_table_borders(sig_tbl, pal["outer_border"], pal["inner_border"])
+    s_widths = [Mm(24), Mm(24), Mm(52), Mm(24), Mm(52)]
+    r_cursor = 0
+
+    for role_lbl, addr, name, birth, phone in sig_entries:
+        r0 = sig_tbl.rows[r_cursor]
+        r1 = sig_tbl.rows[r_cursor + 1]
+        for ci, w in enumerate(s_widths):
+            r0.cells[ci].width = w
+            r1.cells[ci].width = w
+        r0.cells[0].merge(r1.cells[0])
+        _style_cell_text(r0.cells[0], role_lbl, bold=True, size_pt=7.5, align="center", shade=hdr_fill, rgb=pal["label_rgb"])
+        _style_cell_text(r0.cells[1], "주 소", bold=True, size_pt=7.5, align="center", shade=hdr_fill, rgb=pal["label_rgb"])
+        _style_cell_text(r0.cells[2], addr, bold=False, size_pt=7.5, align="left", rgb=pal["body_rgb"])
+        _style_cell_text(r0.cells[3], "성 명", bold=True, size_pt=7.5, align="center", shade=hdr_fill, rgb=pal["label_rgb"])
+        _style_cell_text(r0.cells[4], f"{name}   (서명 또는 날인)".strip(), bold=False, size_pt=7.5, align="left", rgb=pal["body_rgb"])
+        _style_cell_text(r1.cells[1], "생년월일", bold=True, size_pt=7.5, align="center", shade=hdr_fill, rgb=pal["label_rgb"])
+        _style_cell_text(r1.cells[2], birth, bold=False, size_pt=7.5, align="left", rgb=pal["body_rgb"])
+        _style_cell_text(r1.cells[3], "전화번호", bold=True, size_pt=7.5, align="center", shade=hdr_fill, rgb=pal["label_rgb"])
+        _style_cell_text(r1.cells[4], phone, bold=False, size_pt=7.5, align="left", rgb=pal["body_rgb"])
+        r_cursor += 2
+
+    for role_lbl, reg_no, rep, office, assoc, b_addr, b_phone in broker_entries:
+        r0 = sig_tbl.rows[r_cursor]
+        r1 = sig_tbl.rows[r_cursor + 1]
+        r2 = sig_tbl.rows[r_cursor + 2]
+        for ci, w in enumerate(s_widths):
+            r0.cells[ci].width = w
+            r1.cells[ci].width = w
+            r2.cells[ci].width = w
+        r0.cells[0].merge(r2.cells[0])
+        _style_cell_text(r0.cells[0], role_lbl, bold=True, size_pt=7.5, align="center", shade=hdr_fill, rgb=pal["label_rgb"])
+        _style_cell_text(r0.cells[1], "등록번호", bold=True, size_pt=7.5, align="center", shade=hdr_fill, rgb=pal["label_rgb"])
+        _style_cell_text(r0.cells[2], reg_no, bold=False, size_pt=7.5, align="left", rgb=pal["body_rgb"])
+        _style_cell_text(r0.cells[3], "성명(대표자)", bold=True, size_pt=7.5, align="center", shade=hdr_fill, rgb=pal["label_rgb"])
+        _style_cell_text(r0.cells[4], f"{rep}   (서명 및 날인)".strip(), bold=False, size_pt=7.5, align="left", rgb=pal["body_rgb"])
+        _style_cell_text(r1.cells[1], "사무소 명칭", bold=True, size_pt=7.5, align="center", shade=hdr_fill, rgb=pal["label_rgb"])
+        _style_cell_text(r1.cells[2], office, bold=False, size_pt=7.5, align="left", rgb=pal["body_rgb"])
+        _style_cell_text(r1.cells[3], "소속공인중개사", bold=True, size_pt=7.5, align="center", shade=hdr_fill, rgb=pal["label_rgb"])
+        _style_cell_text(r1.cells[4], f"{assoc}   (서명 및 날인)".strip(), bold=False, size_pt=7.5, align="left", rgb=pal["body_rgb"])
+        _style_cell_text(r2.cells[1], "사무소 소재지", bold=True, size_pt=7.5, align="center", shade=hdr_fill, rgb=pal["label_rgb"])
+        _style_cell_text(r2.cells[2], b_addr, bold=False, size_pt=7.5, align="left", rgb=pal["body_rgb"])
+        _style_cell_text(r2.cells[3], "전화번호", bold=True, size_pt=7.5, align="center", shade=hdr_fill, rgb=pal["label_rgb"])
+        _style_cell_text(r2.cells[4], b_phone, bold=False, size_pt=7.5, align="left", rgb=pal["body_rgb"])
+        r_cursor += 3
+
+    out = io.BytesIO()
+    doc.save(out)
+    return out.getvalue()
+
+
+def generate_docx(
+    context: dict[str, Any],
+    disc_context: dict[str, Any] | None = None,
+) -> bytes:
+    """선택된 계약 유형, 컬러/흑백, 공동명의 ON/OFF 상태에 맞는 정식 .docx(계약서 + 선택적 확인·설명서)를 생성한다."""
     from docxtpl import DocxTemplate
 
     ensure_templates()
@@ -1047,7 +1399,10 @@ def generate_docx(context: dict[str, Any]) -> bytes:
     tpl.render(render_ctx)
     buf = io.BytesIO()
     tpl.save(buf)
-    return buf.getvalue()
+    result_bytes = buf.getvalue()
+    if isinstance(disc_context, dict):
+        result_bytes = _append_disclosure_section_to_docx(result_bytes, disc_context)
+    return result_bytes
 
 
 def _build_hwpx_mapping(context: dict[str, Any]) -> dict[str, str]:

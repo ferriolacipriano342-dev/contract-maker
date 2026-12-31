@@ -7,6 +7,8 @@ import re
 from datetime import date, datetime
 from typing import Any
 
+from modules.party_helpers import format_korean_id_number, format_korean_phone
+
 # A4 1장 본문 특약란 최대 허용 줄 수 / 항목 수 (초과 시 별지 자동 분리)
 # 단독 명의 기본 10줄 유지, 공동명의 행 추가 수(1쪽/양쪽)에 따라 동적 보정
 MAX_INLINE_CLAUSE_LINES = 10
@@ -62,19 +64,43 @@ CONTRACT_TYPE_META: dict[str, dict[str, str]] = {
         "template_name": "nursing_home_transfer.html",
     },
     "apartment_sale": {
-        "label": "🏢 [주거] 아파트 매매",
+        "label": "🏢 [아파트] 아파트 매매",
         "short_label": "아파트 매매",
         "category": "주거",
+        "object_name": "아파트",
         "form_title": "아파트 매매 계약서",
         "party1": "매도인",
         "party2": "매수인",
         "amount_label": "매매대금",
         "template_name": "real_estate_sale.html",
     },
+    "apartment_jeonse": {
+        "label": "🏢 [아파트] 아파트 전세",
+        "short_label": "아파트 전세",
+        "category": "주거",
+        "object_name": "아파트",
+        "form_title": "아파트 전세 계약서",
+        "party1": "임대인",
+        "party2": "임차인",
+        "amount_label": "보증금",
+        "template_name": "housing_jeonse.html",
+    },
+    "apartment_wolse": {
+        "label": "🏢 [아파트] 아파트 월세",
+        "short_label": "아파트 월세",
+        "category": "주거",
+        "object_name": "아파트",
+        "form_title": "아파트 임대차(월세) 계약서",
+        "party1": "임대인",
+        "party2": "임차인",
+        "amount_label": "보증금",
+        "template_name": "housing_wolse.html",
+    },
     "real_estate_sale": {
-        "label": "🏠 [주거] 주택 매매",
+        "label": "🏠 [주택] 주택 매매",
         "short_label": "주택 매매",
         "category": "주거",
+        "object_name": "주택",
         "form_title": "주택 매매 계약서",
         "party1": "매도인",
         "party2": "매수인",
@@ -82,9 +108,10 @@ CONTRACT_TYPE_META: dict[str, dict[str, str]] = {
         "template_name": "real_estate_sale.html",
     },
     "housing_jeonse": {
-        "label": "🏠 [주거] 주택 전세",
+        "label": "🏠 [주택] 주택 전세",
         "short_label": "주택 전세",
         "category": "주거",
+        "object_name": "주택",
         "form_title": "주택 전세 계약서",
         "party1": "임대인",
         "party2": "임차인",
@@ -92,10 +119,77 @@ CONTRACT_TYPE_META: dict[str, dict[str, str]] = {
         "template_name": "housing_jeonse.html",
     },
     "housing_wolse": {
-        "label": "🏠 [주거] 주택 월세",
+        "label": "🏠 [주택] 주택 월세",
         "short_label": "주택 월세",
         "category": "주거",
+        "object_name": "주택",
         "form_title": "주택 임대차(월세) 계약서",
+        "party1": "임대인",
+        "party2": "임차인",
+        "amount_label": "보증금",
+        "template_name": "housing_wolse.html",
+    },
+    "multi_family_sale": {
+        "label": "🏘️ [다가구주택] 다가구주택 매매",
+        "short_label": "다가구주택 매매",
+        "category": "주거",
+        "object_name": "다가구주택",
+        "form_title": "다가구주택 매매 계약서",
+        "party1": "매도인",
+        "party2": "매수인",
+        "amount_label": "매매대금",
+        "template_name": "real_estate_sale.html",
+    },
+    "multi_family_jeonse": {
+        "label": "🏘️ [다가구주택] 다가구주택 전세",
+        "short_label": "다가구주택 전세",
+        "category": "주거",
+        "object_name": "다가구주택",
+        "form_title": "다가구주택 전세 계약서",
+        "party1": "임대인",
+        "party2": "임차인",
+        "amount_label": "보증금",
+        "template_name": "housing_jeonse.html",
+    },
+    "multi_family_wolse": {
+        "label": "🏘️ [다가구주택] 다가구주택 월세",
+        "short_label": "다가구주택 월세",
+        "category": "주거",
+        "object_name": "다가구주택",
+        "form_title": "다가구주택 임대차(월세) 계약서",
+        "party1": "임대인",
+        "party2": "임차인",
+        "amount_label": "보증금",
+        "template_name": "housing_wolse.html",
+    },
+    "officetel_sale": {
+        "label": "🏙️ [오피스텔] 오피스텔 매매",
+        "short_label": "오피스텔 매매",
+        "category": "주거",
+        "object_name": "오피스텔",
+        "form_title": "오피스텔 매매 계약서",
+        "party1": "매도인",
+        "party2": "매수인",
+        "amount_label": "매매대금",
+        "template_name": "real_estate_sale.html",
+    },
+    "officetel_jeonse": {
+        "label": "🏙️ [오피스텔] 오피스텔 전세",
+        "short_label": "오피스텔 전세",
+        "category": "주거",
+        "object_name": "오피스텔",
+        "form_title": "오피스텔 전세 계약서",
+        "party1": "임대인",
+        "party2": "임차인",
+        "amount_label": "보증금",
+        "template_name": "housing_jeonse.html",
+    },
+    "officetel_wolse": {
+        "label": "🏙️ [오피스텔] 오피스텔 월세",
+        "short_label": "오피스텔 월세",
+        "category": "주거",
+        "object_name": "오피스텔",
+        "form_title": "오피스텔 임대차(월세) 계약서",
         "party1": "임대인",
         "party2": "임차인",
         "amount_label": "보증금",
@@ -105,6 +199,7 @@ CONTRACT_TYPE_META: dict[str, dict[str, str]] = {
         "label": "🏪 [상가] 상가 매매",
         "short_label": "상가 매매",
         "category": "상가",
+        "object_name": "상가건물",
         "form_title": "상가건물 매매 계약서",
         "party1": "매도인",
         "party2": "매수인",
@@ -151,10 +246,66 @@ CONTRACT_TYPE_META: dict[str, dict[str, str]] = {
         "amount_label": "매매대금",
         "template_name": "land_sale.html",
     },
+    "land_lease": {
+        "label": "🌳 [토지] 토지·농지 임대차",
+        "short_label": "토지·농지 임대차",
+        "category": "토지",
+        "object_name": "토지(농지)",
+        "form_title": "토지·농지 임대차 계약서",
+        "party1": "임대인",
+        "party2": "임차인",
+        "amount_label": "임대보증금",
+        "template_name": "housing_wolse.html",
+    },
 }
 
-SALE_BUILDING_TYPES = ("apartment_sale", "real_estate_sale", "commercial_sale")
+SALE_BUILDING_TYPES = (
+    "apartment_sale",
+    "real_estate_sale",
+    "multi_family_sale",
+    "officetel_sale",
+    "commercial_sale",
+)
 SALE_LAND_TYPES = ("farmland_sale", "land_sale")
+JEONSE_TYPES = ("housing_jeonse", "apartment_jeonse", "multi_family_jeonse", "officetel_jeonse")
+WOLSE_TYPES = ("housing_wolse", "apartment_wolse", "multi_family_wolse", "officetel_wolse", "land_lease")
+RESIDENTIAL_LEASE_TYPES = JEONSE_TYPES + WOLSE_TYPES
+APARTMENT_TYPES = ("apartment_sale", "apartment_jeonse", "apartment_wolse")
+MULTI_FAMILY_TYPES = ("multi_family_sale", "multi_family_jeonse", "multi_family_wolse")
+OFFICETEL_TYPES = ("officetel_sale", "officetel_jeonse", "officetel_wolse")
+
+# 신규 주거 확장 유형의 기본 특약 상속 매핑 (clauses.json 원본 유지 + 자동 확장)
+CLAUSE_BASE_TYPE_MAP: dict[str, str] = {
+    "apartment_jeonse": "housing_jeonse",
+    "apartment_wolse": "housing_wolse",
+    "multi_family_sale": "real_estate_sale",
+    "multi_family_jeonse": "housing_jeonse",
+    "multi_family_wolse": "housing_wolse",
+    "officetel_sale": "apartment_sale",
+    "officetel_jeonse": "housing_jeonse",
+    "officetel_wolse": "housing_wolse",
+    "land_lease": "land_sale",
+}
+
+
+def expand_clauses_library(raw_lib: dict[str, Any]) -> dict[str, Any]:
+    """clauses.json 원본에 신규 추가 유형(아파트 전세·월세, 다가구주택, 오피스텔)의 특약 구성을 자동 확장한다."""
+    expanded: dict[str, Any] = dict(raw_lib)
+    for ctype, meta in CONTRACT_TYPE_META.items():
+        if ctype in expanded:
+            entry = dict(expanded[ctype])
+            entry["label"] = meta["label"]
+            entry["form_title"] = meta["form_title"]
+            expanded[ctype] = entry
+            continue
+        base_key = CLAUSE_BASE_TYPE_MAP.get(ctype)
+        base_cfg = raw_lib.get(base_key) if base_key else None
+        if isinstance(base_cfg, dict):
+            derived = dict(base_cfg)
+            derived["label"] = meta["label"]
+            derived["form_title"] = meta["form_title"]
+            expanded[ctype] = derived
+    return expanded
 
 
 def get_type_meta(contract_type: str) -> dict[str, str]:
@@ -686,6 +837,8 @@ def build_contract_context(form_data: dict[str, Any]) -> dict[str, Any]:
         "contract_type": contract_type,
         "contract_type_label": clean_str(form_data.get("contract_type_label")) or meta["label"],
         "form_title": clean_str(form_data.get("form_title")) or meta["form_title"],
+        "object_name": meta.get("object_name", "부동산"),
+        "is_officetel": contract_type in OFFICETEL_TYPES,
         "party1_label": meta["party1"],
         "party2_label": meta["party2"],
         "amount_label": meta["amount_label"],
@@ -789,38 +942,38 @@ def build_contract_context(form_data: dict[str, Any]) -> dict[str, Any]:
         "has_co_lessee": has_co_lessee,
         "co_party_count": co_party_count,
         "lessor_address": clean_str(form_data.get("lessor_address")),
-        "lessor_rrn": clean_str(form_data.get("lessor_rrn")),
-        "lessor_phone1": clean_str(form_data.get("lessor_phone1")),
-        "lessor_phone2": clean_str(form_data.get("lessor_phone2")),
+        "lessor_rrn": format_korean_id_number(clean_str(form_data.get("lessor_rrn"))),
+        "lessor_phone1": format_korean_phone(clean_str(form_data.get("lessor_phone1"))),
+        "lessor_phone2": format_korean_phone(clean_str(form_data.get("lessor_phone2"))),
         "lessor_name": clean_str(form_data.get("lessor_name")),
         "lessor2_address": lessor2_vals[0] if has_co_lessor else "",
-        "lessor2_rrn": lessor2_vals[1] if has_co_lessor else "",
-        "lessor2_phone1": lessor2_vals[2] if has_co_lessor else "",
-        "lessor2_phone2": lessor2_vals[3] if has_co_lessor else "",
+        "lessor2_rrn": format_korean_id_number(lessor2_vals[1]) if has_co_lessor else "",
+        "lessor2_phone1": format_korean_phone(lessor2_vals[2]) if has_co_lessor else "",
+        "lessor2_phone2": format_korean_phone(lessor2_vals[3]) if has_co_lessor else "",
         "lessor2_name": lessor2_vals[4] if has_co_lessor else "",
         "lessee_address": clean_str(form_data.get("lessee_address")),
-        "lessee_rrn": clean_str(form_data.get("lessee_rrn")),
-        "lessee_phone1": clean_str(form_data.get("lessee_phone1")),
-        "lessee_phone2": clean_str(form_data.get("lessee_phone2")),
+        "lessee_rrn": format_korean_id_number(clean_str(form_data.get("lessee_rrn"))),
+        "lessee_phone1": format_korean_phone(clean_str(form_data.get("lessee_phone1"))),
+        "lessee_phone2": format_korean_phone(clean_str(form_data.get("lessee_phone2"))),
         "lessee_name": clean_str(form_data.get("lessee_name")),
         "lessee2_address": lessee2_vals[0] if has_co_lessee else "",
-        "lessee2_rrn": lessee2_vals[1] if has_co_lessee else "",
-        "lessee2_phone1": lessee2_vals[2] if has_co_lessee else "",
-        "lessee2_phone2": lessee2_vals[3] if has_co_lessee else "",
+        "lessee2_rrn": format_korean_id_number(lessee2_vals[1]) if has_co_lessee else "",
+        "lessee2_phone1": format_korean_phone(lessee2_vals[2]) if has_co_lessee else "",
+        "lessee2_phone2": format_korean_phone(lessee2_vals[3]) if has_co_lessee else "",
         "lessee2_name": lessee2_vals[4] if has_co_lessee else "",
         # ⑤ 개업공인중개사 (주 중개사 + 공동중개사)
         "broker1_office": clean_str(form_data.get("broker1_office")),
         "broker1_address": clean_str(form_data.get("broker1_address")),
         "broker1_rep": clean_str(form_data.get("broker1_rep")),
         "broker1_reg_no": clean_str(form_data.get("broker1_reg_no")),
-        "broker1_phone": clean_str(form_data.get("broker1_phone")),
+        "broker1_phone": format_korean_phone(clean_str(form_data.get("broker1_phone"))),
         "broker1_associate": clean_str(form_data.get("broker1_associate")),
         "use_co_broker": use_co_broker,
         "broker2_office": clean_str(form_data.get("broker2_office")) if use_co_broker else "",
         "broker2_address": clean_str(form_data.get("broker2_address")) if use_co_broker else "",
         "broker2_rep": clean_str(form_data.get("broker2_rep")) if use_co_broker else "",
         "broker2_reg_no": clean_str(form_data.get("broker2_reg_no")) if use_co_broker else "",
-        "broker2_phone": clean_str(form_data.get("broker2_phone")) if use_co_broker else "",
+        "broker2_phone": format_korean_phone(clean_str(form_data.get("broker2_phone"))) if use_co_broker else "",
         "broker2_associate": clean_str(form_data.get("broker2_associate")) if use_co_broker else "",
     }
 
