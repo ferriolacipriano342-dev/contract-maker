@@ -1,7 +1,7 @@
 {% extends "_base_contract.html" %}
 
 {% block intro_sentence %}
-아래 부동산에 대하여 매도인과 매수인은 합의하에 다음과 같이 매매계약을 체결한다.
+아래 {{ object_name|default('부동산') }}에 대하여 매도인과 매수인은 합의하에 다음과 같이 매매계약을 체결한다.
 {% endblock %}
 
 {% block property_section %}
@@ -30,13 +30,13 @@
     <td class="val-left">{{ building_structure }}</td>
     <td class="lbl-tight">용도</td>
     <td class="val-left">{{ building_use }}</td>
-    <td class="lbl-tight">면적</td>
+    <td class="lbl-tight">{% if is_officetel %}공급면적{% else %}면적{% endif %}</td>
     <td class="val-right">{{ building_area }}{% if building_area %} ㎡{% else %}㎡{% endif %}</td>
   </tr>
   <tr>
-    <td class="lbl-tight">매매대상</td>
+    <td class="lbl-tight">{% if is_officetel %}매매호실{% else %}매매대상{% endif %}</td>
     <td colspan="4" class="val-left">{{ lease_part }}</td>
-    <td class="lbl-tight">면적</td>
+    <td class="lbl-tight">{% if is_officetel %}전용면적{% else %}면적{% endif %}</td>
     <td class="val-right">{{ lease_area }}{% if lease_area %} ㎡{% else %}㎡{% endif %}</td>
   </tr>
 </table>
