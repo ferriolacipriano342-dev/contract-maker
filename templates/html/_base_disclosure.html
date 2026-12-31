@@ -251,6 +251,35 @@
     table.ftbl.sig-table td.val {
       font-size: 9.2pt;
     }
+    /* 공동명의 행이 추가될 때만 확인·설명서 서명란 높이를 자동 보정해 원본 쪽수(4/3/2쪽) 유지 */
+    table.ftbl.sig-table.sig-co-1 th,
+    table.ftbl.sig-table.sig-co-1 td {
+      padding: 7px 7px;
+      font-size: 8.6pt;
+      line-height: 1.38;
+      height: 44px;
+    }
+    table.ftbl.sig-table.sig-co-2 th,
+    table.ftbl.sig-table.sig-co-2 td {
+      padding: 5.5px 7px;
+      font-size: 8.4pt;
+      line-height: 1.35;
+      height: 36px;
+    }
+    .co-disc-1 .p-land-2 .unrecorded-cell { height: 138px !important; }
+    .co-disc-1 .p-land-2 .legal-confirm-text { margin: 10px 0 7px 0; }
+    .co-disc-1 .p-land-2 .sign-date-row { margin: 7px 14px 7px 0; }
+    .co-disc-1 .p-land-2 table.ftbl.fee-table th,
+    .co-disc-1 .p-land-2 table.ftbl.fee-table td { padding: 6px 6px; height: 32px; }
+    .p-land-2 table.ftbl.sig-table.sig-co-1 th,
+    .p-land-2 table.ftbl.sig-table.sig-co-1 td { padding: 5.5px 6px; height: 35px; font-size: 8.3pt; }
+    .co-disc-2 .p-land-2 .unrecorded-cell { height: 112px !important; }
+    .co-disc-2 .p-land-2 .legal-confirm-text { margin: 8px 0 6px 0; }
+    .co-disc-2 .p-land-2 .sign-date-row { margin: 6px 14px 6px 0; }
+    .co-disc-2 .p-land-2 table.ftbl.fee-table th,
+    .co-disc-2 .p-land-2 table.ftbl.fee-table td { padding: 5px 6px; height: 29px; }
+    .p-land-2 table.ftbl.sig-table.sig-co-2 th,
+    .p-land-2 table.ftbl.sig-table.sig-co-2 td { padding: 4.2px 6px; height: 28px; font-size: 8.1pt; }
     table.ftbl.lease-sig-table td {
       padding: 6.5px 7px;
       height: 31px;
@@ -336,7 +365,7 @@
     }
   </style>
 </head>
-<body>
+<body class="co-disc-{{ co_party_count|default(0) }}">
 {% if include_print_toolbar %}
 <div class="print-toolbar no-print">
   <span class="tb-title">📋 {{ disc_meta.label }} ({{ total_pages }}쪽 · {{ disc_meta.form_no }})</span>

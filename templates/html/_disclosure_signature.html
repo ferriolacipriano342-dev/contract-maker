@@ -4,7 +4,7 @@
 <div class="sign-date-row">
   {{ sign_year }} 년 &nbsp; {{ sign_month }} 월 &nbsp; {{ sign_day }} 일
 </div>
-<table class="ftbl sig-table">
+<table class="ftbl sig-table{% if co_party_count|default(0) > 0 %} sig-co-{{ co_party_count }}{% endif %}">
   <colgroup>
     <col style="width:12%">
     <col style="width:13%">
@@ -25,6 +25,21 @@
     <td class="lbl">전화번호</td>
     <td class="val">{{ p1_phone }}</td>
   </tr>
+  {% if has_co_lessor %}
+  <tr>
+    <th rowspan="2">공동매도인<br>(공동임대인)</th>
+    <td class="lbl">주 소</td>
+    <td class="val">{{ p1_2_address }}</td>
+    <td class="lbl">성 명</td>
+    <td class="val"><div style="display:flex;justify-content:space-between;align-items:center;"><span>{{ p1_2_name }}</span><span class="seal-cell">(서명 또는 날인)</span></div></td>
+  </tr>
+  <tr>
+    <td class="lbl">생년월일</td>
+    <td class="val">{{ p1_2_birth }}</td>
+    <td class="lbl">전화번호</td>
+    <td class="val">{{ p1_2_phone }}</td>
+  </tr>
+  {% endif %}
   <tr>
     <th rowspan="2">매수인<br>(임차인)</th>
     <td class="lbl">주 소</td>
@@ -38,6 +53,21 @@
     <td class="lbl">전화번호</td>
     <td class="val">{{ p2_phone }}</td>
   </tr>
+  {% if has_co_lessee %}
+  <tr>
+    <th rowspan="2">공동매수인<br>(공동임차인)</th>
+    <td class="lbl">주 소</td>
+    <td class="val">{{ p2_2_address }}</td>
+    <td class="lbl">성 명</td>
+    <td class="val"><div style="display:flex;justify-content:space-between;align-items:center;"><span>{{ p2_2_name }}</span><span class="seal-cell">(서명 또는 날인)</span></div></td>
+  </tr>
+  <tr>
+    <td class="lbl">생년월일</td>
+    <td class="val">{{ p2_2_birth }}</td>
+    <td class="lbl">전화번호</td>
+    <td class="val">{{ p2_2_phone }}</td>
+  </tr>
+  {% endif %}
   <tr>
     <th rowspan="3">개업<br>공인중개사</th>
     <td class="lbl">등록번호</td>

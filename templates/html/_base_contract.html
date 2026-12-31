@@ -504,14 +504,65 @@
     table.party-table tr > :first-child { border-left: none; }
     table.party-table tr > :last-child { border-right: none; }
     table.party-table tr:last-child td { border-bottom: none; }
+    table.party-table tr.party-group-top td { border-top: 1.0pt solid var(--doc-primary, #1e3a5f) !important; }
+    table.party-table tr.party-sub-top td { border-top: 0.75pt dashed #94a3b8 !important; }
+
+    /* 공동명의 행이 추가될 때만 특약사항·당사자 행 높이를 자동 보정해 A4 1페이지 유지 (해제 시 원복) */
+    body.co-parties-1 .special-box {
+      min-height: 22mm;
+      padding: 4.5px 9px 3.5px 9px;
+    }
+    body.co-parties-1 .special-content {
+      font-size: 7.8pt;
+      line-height: 1.40;
+    }
+    body.co-parties-1 table.party-table td {
+      padding: 2.6px 5px;
+      font-size: 7.9pt;
+      height: 21.5px;
+    }
+    body.co-parties-2 .special-box {
+      min-height: 17mm;
+      padding: 4px 9px 3px 9px;
+    }
+    body.co-parties-2 .special-heading {
+      font-size: 8.1pt;
+      margin-bottom: 2px;
+      padding-bottom: 1.5px;
+    }
+    body.co-parties-2 .special-content {
+      font-size: 7.7pt;
+      line-height: 1.38;
+    }
+    body.co-parties-2 .annex-notice {
+      margin-top: 5px;
+      padding: 7px 10px;
+      font-size: 8.6pt;
+    }
+    body.co-parties-2 .closing-block {
+      padding-top: 2.5px;
+    }
+    body.co-parties-2 .closing-text {
+      font-size: 7.0pt;
+      margin-bottom: 1.5px;
+    }
+    body.co-parties-2 .contract-date {
+      font-size: 9.2pt;
+      margin-bottom: 1.5px;
+    }
+    body.co-parties-2 table.party-table td {
+      padding: 2px 5px;
+      font-size: 7.75pt;
+      height: 19.5px;
+    }
 
     .v-lbl {
       background: #f8fafc;
       text-align: center;
       font-weight: 700;
-      font-size: 7.8pt !important;
-      line-height: 1.28;
-      padding: 2px 1px !important;
+      font-size: 7.4pt !important;
+      line-height: 1.2;
+      padding: 1.5px 1px !important;
       color: var(--doc-primary, #1e3a5f);
     }
 
@@ -556,6 +607,9 @@
     body.mode-bw .articles-box,
     body.mode-bw .sub-note {
       border-color: #6b7280 !important;
+    }
+    body.mode-bw table.party-table tr.party-group-top td {
+      border-top-color: #111111 !important;
     }
     body.mode-bw .lbl,
     body.mode-bw .lbl-tight,
@@ -670,7 +724,7 @@
     }
   </style>
 </head>
-<body class="mode-{{ color_mode|default('color') }}" style="--doc-primary: {{ doc_primary|default('#1E3A5F') }}; --doc-accent: {{ doc_accent|default('#B48A3E') }}; --doc-tint: {{ doc_tint|default('#EDF2F8') }}; --doc-money-bg: {{ doc_money_bg|default('#F8FAFC') }};">
+<body class="mode-{{ color_mode|default('color') }} co-parties-{{ co_party_count|default(0) }}" style="--doc-primary: {{ doc_primary|default('#1E3A5F') }}; --doc-accent: {{ doc_accent|default('#B48A3E') }}; --doc-tint: {{ doc_tint|default('#EDF2F8') }}; --doc-money-bg: {{ doc_money_bg|default('#F8FAFC') }};">
   {% if include_print_toolbar %}
   <div class="toolbar no-print">
     <div class="toolbar-meta">
@@ -774,22 +828,22 @@
             </div>
           </div>
 
-          <!-- 하단 당사자 및 개업공인중개사(공동중개 2단 대칭) 날인표 -->
+          <!-- 하단 당사자(기본 단독 명의 / 공동명의 ON 시 공동 행 동적 표시) 및 개업공인중개사(공동중개 2단 대칭) 날인표 -->
           <table class="party-table">
             <colgroup>
-              <col style="width: 3.6%;" />
-              <col style="width: 11.4%;" />
-              <col style="width: 16.5%;" />
-              <col style="width: 6.5%;" />
-              <col style="width: 14%;" />
-              <col style="width: 11.4%;" />
-              <col style="width: 14.6%;" />
-              <col style="width: 6.5%;" />
-              <col style="width: 15.5%;" />
+              <col style="width: {% if co_party_count|default(0) > 0 %}5.6%{% else %}3.8%{% endif %};" />
+              <col style="width: {% if co_party_count|default(0) > 0 %}11.0%{% else %}11.4%{% endif %};" />
+              <col style="width: {% if co_party_count|default(0) > 0 %}16.0%{% else %}16.3%{% endif %};" />
+              <col style="width: 6.2%;" />
+              <col style="width: 13.8%;" />
+              <col style="width: 11.0%;" />
+              <col style="width: 14.4%;" />
+              <col style="width: 6.4%;" />
+              <col style="width: 15.6%;" />
             </colgroup>
-            <!-- 당사자 1 -->
+            <!-- 당사자 1 (임대인 / 매도인 / 양도인) -->
             <tr>
-              <td rowspan="2" class="v-lbl">{{ party1_label[0] }}<br/>{{ party1_label[1] }}<br/>{{ party1_label[2] }}</td>
+              <td rowspan="2" class="v-lbl">{% if co_party_count|default(0) > 0 %}{{ party1_label }}{% else %}{{ party1_label[0] }}<br/>{{ party1_label[1] }}<br/>{{ party1_label[2] }}{% endif %}</td>
               <td class="lbl-tight">주&nbsp;&nbsp;&nbsp;&nbsp;소</td>
               <td colspan="7" class="val-left">{{ lessor_address }}</td>
             </tr>
@@ -808,9 +862,32 @@
                 </div>
               </td>
             </tr>
-            <!-- 당사자 2 -->
+            {% if has_co_lessor %}
+            <!-- 공동 당사자 1 (공동임대인 / 공동매도인 / 공동양도인) -->
+            <tr class="party-sub-top">
+              <td rowspan="2" class="v-lbl">공동<br/>{{ party1_label }}</td>
+              <td class="lbl-tight">주&nbsp;&nbsp;&nbsp;&nbsp;소</td>
+              <td colspan="7" class="val-left">{{ lessor2_address }}</td>
+            </tr>
             <tr>
-              <td rowspan="2" class="v-lbl">{{ party2_label[0] }}<br/>{{ party2_label[1] }}<br/>{{ party2_label[2] }}</td>
+              <td class="lbl-tight">주민(사업자)번호</td>
+              <td class="val-left">{{ lessor2_rrn }}</td>
+              <td class="lbl-tight">전화1</td>
+              <td class="val-left">{{ lessor2_phone1 }}</td>
+              <td class="lbl-tight">전화2</td>
+              <td class="val-left">{{ lessor2_phone2 }}</td>
+              <td class="lbl-tight">성명</td>
+              <td>
+                <div class="seal-cell">
+                  <span class="val-bold">{{ lessor2_name }}</span>
+                  <span class="seal-mark">(인)</span>
+                </div>
+              </td>
+            </tr>
+            {% endif %}
+            <!-- 당사자 2 (임차인 / 매수인 / 양수인) -->
+            <tr{% if has_co_lessor %} class="party-group-top"{% endif %}>
+              <td rowspan="2" class="v-lbl">{% if co_party_count|default(0) > 0 %}{{ party2_label }}{% else %}{{ party2_label[0] }}<br/>{{ party2_label[1] }}<br/>{{ party2_label[2] }}{% endif %}</td>
               <td class="lbl-tight">주&nbsp;&nbsp;&nbsp;&nbsp;소</td>
               <td colspan="7" class="val-left">{{ lessee_address }}</td>
             </tr>
@@ -829,9 +906,32 @@
                 </div>
               </td>
             </tr>
-            <!-- 개업공인중개사 -->
+            {% if has_co_lessee %}
+            <!-- 공동 당사자 2 (공동임차인 / 공동매수인 / 공동양수인) -->
+            <tr class="party-sub-top">
+              <td rowspan="2" class="v-lbl">공동<br/>{{ party2_label }}</td>
+              <td class="lbl-tight">주&nbsp;&nbsp;&nbsp;&nbsp;소</td>
+              <td colspan="7" class="val-left">{{ lessee2_address }}</td>
+            </tr>
             <tr>
-              <td rowspan="5" class="v-lbl">개<br/>업<br/>공<br/>인<br/>중<br/>개<br/>사</td>
+              <td class="lbl-tight">주민(사업자)번호</td>
+              <td class="val-left">{{ lessee2_rrn }}</td>
+              <td class="lbl-tight">전화1</td>
+              <td class="val-left">{{ lessee2_phone1 }}</td>
+              <td class="lbl-tight">전화2</td>
+              <td class="val-left">{{ lessee2_phone2 }}</td>
+              <td class="lbl-tight">성명</td>
+              <td>
+                <div class="seal-cell">
+                  <span class="val-bold">{{ lessee2_name }}</span>
+                  <span class="seal-mark">(인)</span>
+                </div>
+              </td>
+            </tr>
+            {% endif %}
+            <!-- 개업공인중개사 -->
+            <tr{% if co_party_count|default(0) > 0 %} class="party-group-top"{% endif %}>
+              <td rowspan="5" class="v-lbl">{% if co_party_count|default(0) > 0 %}개업<br/>공인<br/>중개사{% else %}개<br/>업<br/>공<br/>인<br/>중<br/>개<br/>사{% endif %}</td>
               <td class="lbl-tight">사무소 명칭</td>
               <td colspan="3" class="val-left val-bold">{{ broker1_office }}</td>
               <td class="lbl-tight">사무소 명칭</td>
@@ -949,6 +1049,28 @@
                   </div>
                 </td>
               </tr>
+              {% if has_co_lessor or has_co_lessee %}
+              <tr>
+                <td class="lbl">{% if has_co_lessor %}공동{{ party1_label }}{% endif %}</td>
+                <td>
+                  {% if has_co_lessor %}
+                  <div class="seal-cell">
+                    <span class="val-bold">{{ lessor2_name }}</span>
+                    <span class="seal-mark">(서명 또는 인)</span>
+                  </div>
+                  {% endif %}
+                </td>
+                <td class="lbl">{% if has_co_lessee %}공동{{ party2_label }}{% endif %}</td>
+                <td>
+                  {% if has_co_lessee %}
+                  <div class="seal-cell">
+                    <span class="val-bold">{{ lessee2_name }}</span>
+                    <span class="seal-mark">(서명 또는 인)</span>
+                  </div>
+                  {% endif %}
+                </td>
+              </tr>
+              {% endif %}
               <tr>
                 <td class="lbl-tight">개업공인중개사</td>
                 <td>
