@@ -545,32 +545,33 @@ def create_docx_template(
             desc_rgb = pal["money_rgb"] if r_idx == 0 else (pal["date_rgb"] if emph_date else b_rgb)
             _style_cell_text(t2.cell(r_idx, 2), desc_expr, bold=(r_idx == 0 or emph_date), size_pt=desc_size, rgb=desc_rgb)
 
-    # 표준 조항 (9.5pt, 제2조 존속기간/인도일 굵게 강조)
+    # 표준 조항 (고정 조항 글씨 7.3pt로 축소해 선택특약·인적사항 공간 확보)
     for idx, art in enumerate(articles):
         pa = doc.add_paragraph(art)
-        pa.paragraph_format.space_before = Pt(0.4)
-        pa.paragraph_format.space_after = Pt(0.4)
+        pa.paragraph_format.space_before = Pt(0.2)
+        pa.paragraph_format.space_after = Pt(0.2)
         r_art = pa.runs[0]
         if idx == 1:  # 제2조 존속기간/인도일 강조
             r_art.bold = True
-            r_art.font.size = Pt(9.8)
+            r_art.font.size = Pt(7.8)
             r_art.font.color.rgb = RGBColor(*pal["date_rgb"])
         else:
-            r_art.font.size = Pt(9.5)
+            r_art.font.size = Pt(7.3)
             r_art.font.color.rgb = RGBColor(*b_rgb)
 
-    # 특약사항
+    # 특약사항 (선택특약 기입란 확대)
     p_sp_h = doc.add_paragraph()
-    p_sp_h.paragraph_format.space_before = Pt(1.5)
-    p_sp_h.paragraph_format.space_after = Pt(0.6)
+    p_sp_h.paragraph_format.space_before = Pt(2.5)
+    p_sp_h.paragraph_format.space_after = Pt(1.0)
     r_sp_h = p_sp_h.add_run("특약사항")
     r_sp_h.bold = True
     r_sp_h.font.size = Pt(11.0)
     r_sp_h.font.color.rgb = RGBColor(*pal["title_rgb"])
 
     p_sp_b = doc.add_paragraph("{{ body_clauses_text }}")
-    p_sp_b.paragraph_format.space_after = Pt(2.0)
-    p_sp_b.runs[0].font.size = Pt(9.5)
+    p_sp_b.paragraph_format.space_after = Pt(6.0)
+    p_sp_b.paragraph_format.line_spacing = 1.35
+    p_sp_b.runs[0].font.size = Pt(9.8)
     p_sp_b.runs[0].font.color.rgb = RGBColor(*b_rgb)
 
     # 마감 문구 및 계약일
@@ -605,8 +606,8 @@ def create_docx_template(
     t3 = doc.add_table(rows=total_party_rows, cols=6)
     _set_table_borders(t3, pal["outer_border"], pal["inner_border"])
     extra_lvl = co_cnt + (1 if has_co_broker else 0)
-    row_h_mm = 6.2 if extra_lvl == 0 else (5.5 if extra_lvl == 1 else 4.9)
-    cell_font_pt = 9.8 if extra_lvl == 0 else (9.4 if extra_lvl == 1 else 9.0)
+    row_h_mm = 8.0 if extra_lvl == 0 else (7.0 if extra_lvl == 1 else 6.2)
+    cell_font_pt = 10.0 if extra_lvl == 0 else (9.6 if extra_lvl == 1 else 9.2)
     for row in t3.rows:
         row.height = Mm(row_h_mm)
 
@@ -722,7 +723,7 @@ def create_docx_template(
     return target
 
 
-DOCX_SCHEMA_VERSION = "v5_pro_design_single_broker"
+DOCX_SCHEMA_VERSION = "v6_compact_articles_wide_party"
 
 
 def ensure_templates(force_rebuild_docx: bool = False) -> None:

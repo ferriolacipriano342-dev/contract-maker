@@ -878,13 +878,13 @@ def build_contract_context(form_data: dict[str, Any]) -> dict[str, Any]:
 
     co_party_count = int(has_co_lessor) + int(has_co_lessee)
     extra_layout_rows = co_party_count + (1 if use_co_broker else 0)
-    # 확대된 서식 글씨(9.5~11pt) 및 공동명의/공동중개 행 추가 시에도 항상 A4 1페이지에 딱 맞도록 특약 본문 허용 줄수 자동 조절
+    # 고정 조항 축소로 확보된 여백을 선택특약 기입란에 배분 (A4 1페이지 유지 범위 내 최대 허용)
     if extra_layout_rows == 0:
-        dynamic_inline_lines = 7
+        dynamic_inline_lines = 10
     elif extra_layout_rows == 1:
-        dynamic_inline_lines = 5
+        dynamic_inline_lines = 8
     else:
-        dynamic_inline_lines = 4
+        dynamic_inline_lines = 6
 
     full_clauses_text, estimated_lines, is_annex = format_numbered_clauses(
         rendered_clauses,
