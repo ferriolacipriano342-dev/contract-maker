@@ -7,6 +7,7 @@
 
 from __future__ import annotations
 
+import base64
 import hashlib
 import hmac
 import html
@@ -324,6 +325,30 @@ st.markdown(
         border-radius: 10px;
         padding: 0.3rem 0.55rem;
         margin-bottom: 0.35rem;
+      }
+      .st-key-preview_pdf_direct_btn {
+        margin-top: 0.32rem;
+      }
+      .st-key-preview_pdf_direct_btn [data-testid="stDownloadButton"] button {
+        background: linear-gradient(135deg, #047857 0%, #059669 55%, #10b981 100%) !important;
+        color: #ffffff !important;
+        border: 1px solid #34d399 !important;
+        border-radius: 10px !important;
+        min-height: 46px !important;
+        padding: 0.55rem 1rem !important;
+        box-shadow: 0 4px 12px rgba(5, 150, 105, 0.28) !important;
+      }
+      .st-key-preview_pdf_direct_btn [data-testid="stDownloadButton"] button:hover {
+        background: linear-gradient(135deg, #065f46 0%, #047857 55%, #059669 100%) !important;
+        border-color: #6ee7b7 !important;
+        box-shadow: 0 6px 16px rgba(5, 150, 105, 0.38) !important;
+      }
+      .st-key-preview_pdf_direct_btn [data-testid="stDownloadButton"] button p,
+      .st-key-preview_pdf_direct_btn [data-testid="stDownloadButton"] button span {
+        color: #ffffff !important;
+        font-size: 1rem !important;
+        font-weight: 800 !important;
+        letter-spacing: -0.01em !important;
       }
       .st-key-top_slim_bar {
         background: #ffffff;
@@ -1391,7 +1416,11 @@ def inject_view_mode_css(view_mode: str) -> None:
     st.markdown(f"<style>{rule}</style>", unsafe_allow_html=True)
 
 
-def _enhance_live_preview_html(printable_html: str) -> str:
+def _enhance_live_preview_html(
+    printable_html: str,
+    pdf_bytes: bytes | None = None,
+    pdf_filename: str = "document.pdf",
+) -> str:
     """실시간 A4 미리보기 iframe 전용 핀치줌·확대/축소 버튼([축소 -][화면맞춤][크게 100%][더 크게 130%]) 최적화.
 
     다운로드 및 인쇄용 원본 printable_html은 변경하지 않는다.
@@ -1413,6 +1442,7 @@ def _enhance_live_preview_html(printable_html: str) -> str:
       <button type="button" id="btnZoom100" title="A4 100% 크기로 크게 보기">크게 100%</button>
       <button type="button" id="btnZoom130" title="A4 130% 크기로 더 크게 보기">더 크게 130%</button>
       <button type="button" id="btnSmartPrint" class="print-btn">🖨️ 인쇄</button>
+      <button type="button" id="btnDirectPdfSave" class="pdf-save-btn">📄 PDF 바로 저장</button>
     </div>"""
     enhanced = enhanced.replace(
         '<button onclick="window.print()">🖨️ 인쇄 / PDF로 저장</button>',
@@ -1420,11 +1450,17 @@ def _enhance_live_preview_html(printable_html: str) -> str:
     )
 
     # .preview-wrapper를 독립 4방향 스크롤 뷰포트로 감싸 100%/130% 확대 시에도 상단 툴바 고정 + 부드러운 좌우/상하 스와이프 보장
-    # 인앱 브라우저(네이버/카톡) 인쇄 차단 시 즉시 노출되는 안내 배너도 툴바 바로 아래에 배치
+    # 인앱 브라우저(네이버/카톡) 인쇄 차단 시 즉시 노출되는 안내 배너 + 원터치 해결 버튼도 툴바 바로 아래에 배치
     notice_banner_html = (
         '<div id="printFallbackNotice" class="print-fallback-notice no-print">'
-        '<span>⚠️ 크롬 브라우저로 열거나 위 <strong>\'📄 PDF 바로 저장\'</strong> 버튼을 눌러주세요.</span>'
+        '<div class="notice-header-row">'
+        '<span id="printFallbackMsg">⚠️ 네이버·카카오톡 등 앱 내부에서는 인쇄가 차단될 수 있습니다. 아래 버튼으로 바로 해결하세요.</span>'
         '<button type="button" id="btnClosePrintNotice" class="notice-close-btn">닫기</button>'
+        '</div>'
+        '<div class="notice-action-row">'
+        '<button type="button" id="btnNoticePdfSave" class="notice-action-btn notice-pdf-btn">📄 PDF로 바로 저장하기</button>'
+        '<button type="button" id="btnNoticeOpenChrome" class="notice-action-btn notice-chrome-btn">🌐 크롬으로 바로 열기</button>'
+        '</div>'
         '</div>'
     )
     enhanced = enhanced.replace(
@@ -1506,15 +1542,27 @@ def _enhance_live_preview_html(printable_html: str) -> str:
           background: #2563eb !important;
           border-color: #3b82f6 !important;
         }
+        .zoom-controls button.pdf-save-btn {
+          background: #059669 !important;
+          border-color: #10b981 !important;
+          color: #ffffff !important;
+          padding: 6px 13px !important;
+          font-size: 13px !important;
+          font-weight: 800 !important;
+          min-height: 36px !important;
+        }
+        .zoom-controls button.pdf-save-btn:hover {
+          background: #047857 !important;
+        }
         .print-fallback-notice {
           display: none;
-          align-items: center;
-          justify-content: space-between;
+          flex-direction: column;
+          align-items: stretch;
           gap: 8px;
-          padding: 8px 12px;
+          padding: 10px 12px;
           background: #fef3c7;
           color: #92400e;
-          border-bottom: 1.5px solid #f59e0b;
+          border-bottom: 2px solid #f59e0b;
           font-size: 13px;
           font-weight: 700;
           line-height: 1.4;
@@ -1522,6 +1570,44 @@ def _enhance_live_preview_html(printable_html: str) -> str:
         }
         .print-fallback-notice.visible {
           display: flex !important;
+        }
+        .notice-header-row {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 8px;
+          width: 100%;
+        }
+        .notice-action-row {
+          display: flex;
+          align-items: center;
+          gap: 8px;
+          flex-wrap: wrap;
+          width: 100%;
+        }
+        .notice-action-btn {
+          flex: 1 1 150px;
+          min-height: 40px;
+          border: none !important;
+          border-radius: 8px !important;
+          padding: 8px 12px !important;
+          font-size: 13.5px !important;
+          font-weight: 800 !important;
+          cursor: pointer;
+          text-align: center;
+          color: #ffffff !important;
+        }
+        .notice-pdf-btn {
+          background: #059669 !important;
+        }
+        .notice-pdf-btn:hover {
+          background: #047857 !important;
+        }
+        .notice-chrome-btn {
+          background: #2563eb !important;
+        }
+        .notice-chrome-btn:hover {
+          background: #1d4ed8 !important;
         }
         .notice-close-btn {
           background: #92400e !important;
@@ -1669,28 +1755,110 @@ def _enhance_live_preview_html(printable_html: str) -> str:
         });
       }
 
+      var DIRECT_PDF_B64 = __DIRECT_PDF_B64__;
+      var DIRECT_PDF_NAME = __DIRECT_PDF_NAME__;
+
       function showPrintFallbackNotice(customMsg) {
         var box = document.getElementById('printFallbackNotice');
         if (box) {
           if (customMsg) {
-            var sp = box.querySelector('span');
+            var sp = document.getElementById('printFallbackMsg') || box.querySelector('span');
             if (sp) sp.innerHTML = customMsg;
           }
           box.classList.add('visible');
         }
       }
 
+      function triggerDirectPdfDownload() {
+        // 1) 부모 Streamlit의 실제 st.download_button 클릭 (인앱 브라우저에서도 HTTP 다운로드로 차단 없이 저장)
+        try {
+          var pdoc = window.parent && window.parent.document;
+          if (pdoc) {
+            var dlBtn = pdoc.querySelector('.st-key-preview_pdf_direct_btn [data-testid="stDownloadButton"] button, .st-key-preview_pdf_direct_btn button');
+            if (dlBtn) {
+              dlBtn.click();
+              return true;
+            }
+          }
+        } catch (e) {}
+
+        // 2) 폴백: 내장된 PDF base64 데이터로 즉시 Blob 다운로드
+        if (DIRECT_PDF_B64) {
+          try {
+            var binStr = atob(DIRECT_PDF_B64);
+            var len = binStr.length;
+            var bytes = new Uint8Array(len);
+            for (var i = 0; i < len; i++) {
+              bytes[i] = binStr.charCodeAt(i);
+            }
+            var blob = new Blob([bytes], { type: 'application/pdf' });
+            var blobUrl = URL.createObjectURL(blob);
+            var a = document.createElement('a');
+            a.href = blobUrl;
+            a.download = DIRECT_PDF_NAME || 'document.pdf';
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            setTimeout(function () { URL.revokeObjectURL(blobUrl); }, 3000);
+            return true;
+          } catch (e2) {}
+        }
+        return false;
+      }
+
+      function getTopPageUrl() {
+        try {
+          if (window.top && window.top.location && window.top.location.href && window.top.location.href.indexOf('about:') !== 0) {
+            return window.top.location.href;
+          }
+        } catch (e) {}
+        try {
+          if (window.parent && window.parent.location && window.parent.location.href && window.parent.location.href.indexOf('about:') !== 0) {
+            return window.parent.location.href;
+          }
+        } catch (e2) {}
+        if (document.referrer && /^https?:\/\//i.test(document.referrer)) {
+          return document.referrer;
+        }
+        return window.location.href;
+      }
+
+      function openInChrome() {
+        var targetUrl = getTopPageUrl();
+        if (!/^https?:\/\//i.test(targetUrl)) {
+          showPrintFallbackNotice("⚠️ 현재 페이지 주소를 확인할 수 없습니다. <strong>'📄 PDF로 바로 저장하기'</strong> 버튼을 이용해 주세요.");
+          return;
+        }
+        var ua = navigator.userAgent || '';
+        var isIOS = /iPhone|iPad|iPod/i.test(ua);
+        var scheme = /^http:\/\//i.test(targetUrl) ? 'http' : 'https';
+        var noScheme = targetUrl.replace(/^https?:\/\//i, '');
+        var openUrl = isIOS
+          ? (scheme === 'http' ? 'googlechrome://' : 'googlechromes://') + noScheme
+          : 'intent://' + noScheme + '#Intent;scheme=' + scheme + ';package=com.android.chrome;S.browser_fallback_url=' + encodeURIComponent(targetUrl) + ';end';
+
+        try {
+          if (window.top && window.top.location) {
+            window.top.location.href = openUrl;
+            return;
+          }
+        } catch (e) {}
+        var link = document.createElement('a');
+        link.href = openUrl;
+        link.target = '_top';
+        link.rel = 'noopener noreferrer';
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+      }
+
       function handleSmartPrint() {
         var ua = navigator.userAgent || '';
         var isInApp = /KAKAOTALK|NAVER|Line\/|Instagram|FBAN|FBAV|DaumApps/i.test(ua);
-        var fallbackHtml = "⚠️ 네이버·카카오톡 등 앱 내부에서는 인쇄가 차단될 수 있습니다. <strong>크롬 브라우저로 열거나 위 '📄 PDF 바로 저장' 버튼을 눌러주세요.</strong>";
+        var fallbackHtml = "⚠️ 네이버·카카오톡 등 앱 내부에서는 인쇄가 차단될 수 있습니다. 아래 버튼으로 바로 해결하세요.";
 
         if (isInApp) {
           showPrintFallbackNotice(fallbackHtml);
-          try {
-            resetForPrint();
-            window.print();
-          } catch (e) {}
           return;
         }
 
@@ -1698,7 +1866,7 @@ def _enhance_live_preview_html(printable_html: str) -> str:
         try {
           var printWin = window.open('', '_blank');
           if (!printWin || printWin.closed) {
-            showPrintFallbackNotice("⚠️ 팝업/인쇄가 차단되었습니다. <strong>크롬 브라우저로 열거나 위 '📄 PDF 바로 저장' 버튼을 눌러주세요.</strong>");
+            showPrintFallbackNotice("⚠️ 팝업/인쇄가 차단되었습니다. 아래 버튼으로 바로 저장하거나 크롬에서 열어주세요.");
             try {
               resetForPrint();
               window.print();
@@ -1733,10 +1901,25 @@ def _enhance_live_preview_html(printable_html: str) -> str:
         var b100 = document.getElementById('btnZoom100');
         var b130 = document.getElementById('btnZoom130');
         var bPrint = document.getElementById('btnSmartPrint');
+        var bDirectPdf = document.getElementById('btnDirectPdfSave');
+        var bNoticePdf = document.getElementById('btnNoticePdfSave');
+        var bNoticeChrome = document.getElementById('btnNoticeOpenChrome');
         var bCloseNotice = document.getElementById('btnClosePrintNotice');
         if (bPrint && !bPrint.dataset.bound) {
           bPrint.dataset.bound = '1';
           bPrint.addEventListener('click', handleSmartPrint);
+        }
+        if (bDirectPdf && !bDirectPdf.dataset.bound) {
+          bDirectPdf.dataset.bound = '1';
+          bDirectPdf.addEventListener('click', triggerDirectPdfDownload);
+        }
+        if (bNoticePdf && !bNoticePdf.dataset.bound) {
+          bNoticePdf.dataset.bound = '1';
+          bNoticePdf.addEventListener('click', triggerDirectPdfDownload);
+        }
+        if (bNoticeChrome && !bNoticeChrome.dataset.bound) {
+          bNoticeChrome.dataset.bound = '1';
+          bNoticeChrome.addEventListener('click', openInChrome);
         }
         if (bCloseNotice && !bCloseNotice.dataset.bound) {
           bCloseNotice.dataset.bound = '1';
@@ -1797,6 +1980,16 @@ def _enhance_live_preview_html(printable_html: str) -> str:
       setTimeout(applyZoom, 260);
     })();
   </script>"""
+
+    pdf_b64 = (
+        base64.b64encode(pdf_bytes).decode("ascii")
+        if (pdf_bytes is not None and len(pdf_bytes) <= 3_000_000)
+        else ""
+    )
+    zoom_script = (
+        zoom_script.replace("__DIRECT_PDF_B64__", json.dumps(pdf_b64))
+        .replace("__DIRECT_PDF_NAME__", json.dumps(pdf_filename, ensure_ascii=False))
+    )
 
     script_start = enhanced.find("<script>")
     script_end = enhanced.rfind("</script>")
@@ -5399,6 +5592,52 @@ def main() -> None:
                         "✅ 최종 저장", key="btn_preview_save_final", type="primary", use_container_width=True
                     )
 
+                if preview_doc_mode == "disclosure":
+                    active_pdf_bytes = d_pdf_bytes
+                    active_pdf_name = f"{disc_filename}.pdf"
+                    active_pdf_msg = d_pdf_msg
+                    active_html_fallback = printable_disc_html
+                    active_html_name = f"{disc_filename}.html"
+                    active_doc_label = "확인·설명서"
+                elif preview_doc_mode == "bundle":
+                    active_pdf_bytes = b_pdf_bytes
+                    active_pdf_name = f"{bundle_filename}.pdf"
+                    active_pdf_msg = b_pdf_msg
+                    active_html_fallback = printable_bundle_html
+                    active_html_name = f"{bundle_filename}.html"
+                    active_doc_label = "합본"
+                else:
+                    active_pdf_bytes = pdf_bytes
+                    active_pdf_name = f"{base_filename}.pdf"
+                    active_pdf_msg = pdf_msg
+                    active_html_fallback = printable_contract_html
+                    active_html_name = f"{base_filename}_인쇄용.html"
+                    active_doc_label = "계약서"
+
+                with st.container(key="preview_pdf_direct_btn"):
+                    if active_pdf_bytes is not None:
+                        st.download_button(
+                            "📄 PDF 바로 저장",
+                            data=active_pdf_bytes,
+                            file_name=active_pdf_name,
+                            mime="application/pdf",
+                            key=f"btn_preview_direct_pdf_{preview_doc_mode}",
+                            type="primary",
+                            use_container_width=True,
+                            help=f"현재 선택된 [{active_doc_label}] PDF를 스마트폰/PC에 즉시 저장합니다 ({active_pdf_msg})",
+                        )
+                    else:
+                        st.download_button(
+                            "📄 PDF 바로 저장 (HTML)",
+                            data=active_html_fallback.encode("utf-8"),
+                            file_name=active_html_name,
+                            mime="text/html",
+                            key=f"btn_preview_direct_html_{preview_doc_mode}",
+                            type="primary",
+                            use_container_width=True,
+                            help=active_pdf_msg,
+                        )
+
             if save_draft_clicked or save_final_clicked or final_input_save_draft or final_input_save_final:
                 target_status = "completed" if (save_final_clicked or final_input_save_final) else "draft"
                 storage_payload = _build_storage_payload(final_live_form, selected_type, type_cfg)
@@ -5432,7 +5671,11 @@ def main() -> None:
                     c_pages = 2 if context["is_annex"] else 1
                     preview_height = max(1420, c_pages * per_page_h + 120)
 
-                live_preview_html = _enhance_live_preview_html(active_printable_html)
+                live_preview_html = _enhance_live_preview_html(
+                    active_printable_html,
+                    pdf_bytes=active_pdf_bytes,
+                    pdf_filename=active_pdf_name,
+                )
                 if hasattr(st, "iframe"):
                     st.iframe(live_preview_html, height=preview_height)
                 else:
