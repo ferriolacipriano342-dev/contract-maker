@@ -70,7 +70,7 @@ def _palette(color_mode: str) -> dict[str, Any]:
     if color_mode == "bw":
         return {
             "outer_border": "000000",
-            "inner_border": "000000",
+            "inner_border": "475569",
             "header_fill": "F2F2F2",
             "title_rgb": (0, 0, 0),
             "label_rgb": (0, 0, 0),
@@ -80,15 +80,15 @@ def _palette(color_mode: str) -> dict[str, Any]:
             "body_rgb": (0, 0, 0),
         }
     return {
-        "outer_border": "1B365D",
-        "inner_border": "64748B",
-        "header_fill": "E8F0FA",
-        "title_rgb": (27, 54, 93),
-        "label_rgb": (21, 48, 87),
-        "money_rgb": (29, 78, 216),
-        "date_rgb": (153, 27, 27),
+        "outer_border": "1E3A5F",
+        "inner_border": "CBD5E1",
+        "header_fill": "F1F5F9",
+        "title_rgb": (30, 58, 95),
+        "label_rgb": (30, 41, 59),
+        "money_rgb": (30, 58, 95),
+        "date_rgb": (185, 28, 28),
         "addr_rgb": (15, 23, 42),
-        "body_rgb": (17, 24, 39),
+        "body_rgb": (15, 23, 42),
     }
 
 
@@ -100,18 +100,18 @@ def _set_cell_shading(cell: Any, fill_hex: str) -> None:
     cell._tc.get_or_add_tcPr().append(shading)
 
 
-def _set_table_borders(table: Any, outer_hex: str = "1B365D", inner_hex: str = "64748B") -> None:
+def _set_table_borders(table: Any, outer_hex: str = "1E3A5F", inner_hex: str = "CBD5E1") -> None:
     from docx.oxml import parse_xml
     from docx.oxml.ns import nsdecls
 
     borders = parse_xml(
         f'<w:tblBorders {nsdecls("w")}>'
-        f'<w:top w:val="single" w:sz="10" w:space="0" w:color="{outer_hex}"/>'
-        f'<w:left w:val="single" w:sz="10" w:space="0" w:color="{outer_hex}"/>'
-        f'<w:bottom w:val="single" w:sz="10" w:space="0" w:color="{outer_hex}"/>'
-        f'<w:right w:val="single" w:sz="10" w:space="0" w:color="{outer_hex}"/>'
-        f'<w:insideH w:val="single" w:sz="6" w:space="0" w:color="{inner_hex}"/>'
-        f'<w:insideV w:val="single" w:sz="6" w:space="0" w:color="{inner_hex}"/>'
+        f'<w:top w:val="single" w:sz="12" w:space="0" w:color="{outer_hex}"/>'
+        f'<w:left w:val="single" w:sz="12" w:space="0" w:color="{outer_hex}"/>'
+        f'<w:bottom w:val="single" w:sz="12" w:space="0" w:color="{outer_hex}"/>'
+        f'<w:right w:val="single" w:sz="12" w:space="0" w:color="{outer_hex}"/>'
+        f'<w:insideH w:val="single" w:sz="4" w:space="0" w:color="{inner_hex}"/>'
+        f'<w:insideV w:val="single" w:sz="4" w:space="0" w:color="{inner_hex}"/>'
         "</w:tblBorders>"
     )
     table._tbl.tblPr.append(borders)
@@ -139,10 +139,10 @@ def _style_cell_text(
     cell: Any,
     text: str,
     bold: bool = False,
-    size_pt: float = 7.7,
+    size_pt: float = 9.5,
     align: str = "left",
     shade: str | None = None,
-    rgb: tuple[int, int, int] = (0, 0, 0),
+    rgb: tuple[int, int, int] = (15, 23, 42),
 ) -> None:
     from docx.enum.table import WD_ALIGN_VERTICAL
     from docx.enum.text import WD_ALIGN_PARAGRAPH
@@ -156,8 +156,8 @@ def _style_cell_text(
     cell.vertical_alignment = WD_ALIGN_VERTICAL.CENTER
     p = cell.paragraphs[0]
     p.alignment = align_map.get(align, WD_ALIGN_PARAGRAPH.LEFT)
-    p.paragraph_format.space_before = Pt(0.6)
-    p.paragraph_format.space_after = Pt(0.6)
+    p.paragraph_format.space_before = Pt(0.4)
+    p.paragraph_format.space_after = Pt(0.4)
     run = p.add_run(text)
     run.bold = bold
     _apply_korean_font(run, "맑은 고딕")
@@ -276,11 +276,15 @@ def get_docx_template_path(
     color_mode: str = "color",
     has_co_lessor: bool = False,
     has_co_lessee: bool = False,
+    has_co_broker: bool = False,
 ) -> Path:
     safe_type = contract_type if contract_type in CONTRACT_TYPE_META else "housing_jeonse"
     safe_mode = "bw" if color_mode == "bw" else "color"
-    if has_co_lessor or has_co_lessee:
-        return DOCX_TEMPLATE_DIR / f"{safe_type}_{safe_mode}_co{int(has_co_lessor)}{int(has_co_lessee)}.docx"
+    if has_co_lessor or has_co_lessee or has_co_broker:
+        return (
+            DOCX_TEMPLATE_DIR
+            / f"{safe_type}_{safe_mode}_co{int(has_co_lessor)}{int(has_co_lessee)}_cb{int(has_co_broker)}.docx"
+        )
     return DOCX_TEMPLATE_DIR / f"{safe_type}_{safe_mode}.docx"
 
 
@@ -290,29 +294,32 @@ def create_docx_template(
     output_path: Path | None = None,
     has_co_lessor: bool = False,
     has_co_lessee: bool = False,
+    has_co_broker: bool = False,
 ) -> Path:
-    """계약 유형별 컬러/흑백 정식 A4 1장 + 별지 Word(.docx) 템플릿 생성 (공동명의 ON/OFF 동적 반영)."""
+    """계약 유형별 컬러/흑백 정식 A4 1장 + 별지 Word(.docx) 템플릿 생성 (공동명의·단독/공동중개 동적 반영)."""
     from docx import Document
     from docx.enum.text import WD_ALIGN_PARAGRAPH
     from docx.shared import Mm, Pt, RGBColor
 
     meta = get_type_meta(contract_type)
     pal = _palette(color_mode)
-    target = output_path or get_docx_template_path(contract_type, color_mode, has_co_lessor, has_co_lessee)
+    target = output_path or get_docx_template_path(
+        contract_type, color_mode, has_co_lessor, has_co_lessee, has_co_broker
+    )
     target.parent.mkdir(parents=True, exist_ok=True)
 
     doc = Document()
     section = doc.sections[0]
     section.page_width = Mm(210)
     section.page_height = Mm(297)
-    section.top_margin = Mm(8.5)
-    section.bottom_margin = Mm(8.5)
-    section.left_margin = Mm(10)
-    section.right_margin = Mm(10)
+    section.top_margin = Mm(8)
+    section.bottom_margin = Mm(8)
+    section.left_margin = Mm(9)
+    section.right_margin = Mm(9)
 
     normal_style = doc.styles["Normal"]
     normal_style.font.name = "맑은 고딕"
-    normal_style.font.size = Pt(7.8)
+    normal_style.font.size = Pt(9.5)
     from docx.oxml import OxmlElement
     from docx.oxml.ns import qn
 
@@ -332,22 +339,22 @@ def create_docx_template(
     r_draft.font.size = Pt(8.5)
     r_draft.font.color.rgb = RGBColor(*pal["date_rgb"])
 
-    # 제목 (큰 글씨 강조: 17pt Extra Bold)
+    # 제목 (큰 글씨 강조: 19pt Bold)
     p_title = doc.add_paragraph()
     p_title.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    p_title.paragraph_format.space_after = Pt(2)
+    p_title.paragraph_format.space_after = Pt(1.5)
     r_title = p_title.add_run("{{ form_title }}")
     r_title.bold = True
-    r_title.font.size = Pt(17.0)
+    r_title.font.size = Pt(19.0)
     r_title.font.color.rgb = RGBColor(*pal["title_rgb"])
 
     intro_text, pay_heading, articles = _docx_intro_and_articles(contract_type)
     p_intro = doc.add_paragraph(intro_text)
     p_intro.paragraph_format.space_after = Pt(1.5)
-    p_intro.runs[0].font.size = Pt(7.3)
+    p_intro.runs[0].font.size = Pt(8.8)
     p_intro.runs[0].font.color.rgb = RGBColor(*pal["body_rgb"])
 
-    # ① 대상 표시 표 (소재지·시설명·상호 9.5pt Bold 강조)
+    # ① 대상 표시 표 (소재지·시설명·상호 10.8pt Bold 강조)
     p_s1 = doc.add_paragraph()
     p_s1.paragraph_format.space_after = Pt(1)
     sec1_title = (
@@ -373,7 +380,7 @@ def create_docx_template(
     )
     r_s1 = p_s1.add_run(sec1_title)
     r_s1.bold = True
-    r_s1.font.size = Pt(8.5)
+    r_s1.font.size = Pt(11.0)
     r_s1.font.color.rgb = RGBColor(*pal["title_rgb"])
 
     h_fill = pal["header_fill"]
@@ -485,13 +492,13 @@ def create_docx_template(
         _style_cell_text(t1.cell(3, 5), "전용면적" if is_officetel else "면적", bold=True, size_pt=7.2, align="center", shade=h_fill, rgb=l_rgb)
         _style_cell_text(t1.cell(3, 6), "{{ lease_area }} ㎡", align="right", rgb=b_rgb)
 
-    # ② 대금 및 지급시기 표 (핵심 금액 9.5pt Bold, 잔금일 9.0pt Bold 강조)
+    # ② 대금 및 지급시기 표 (핵심 금액 10.8pt Bold, 잔금일 10.5pt Bold 강조)
     p_s2 = doc.add_paragraph()
-    p_s2.paragraph_format.space_before = Pt(2)
+    p_s2.paragraph_format.space_before = Pt(1.5)
     p_s2.paragraph_format.space_after = Pt(1)
     r_s2 = p_s2.add_run(pay_heading)
     r_s2.bold = True
-    r_s2.font.size = Pt(7.8)
+    r_s2.font.size = Pt(11.0)
     r_s2.font.color.rgb = RGBColor(*pal["title_rgb"])
 
     # (라벨, 한글금액표현, 우측설명표현, 영수자표현, 핵심금액강조여부, 날짜강조여부)
@@ -520,50 +527,50 @@ def create_docx_template(
     t2 = doc.add_table(rows=len(pay_rows), cols=5)
     _set_table_borders(t2, pal["outer_border"], pal["inner_border"])
     for r_idx, (lbl, kr_expr, desc_expr, receipt_expr, emph_money, emph_date) in enumerate(pay_rows):
-        _style_cell_text(t2.cell(r_idx, 0), lbl, bold=True, size_pt=7.5, align="center", shade=h_fill, rgb=l_rgb)
+        _style_cell_text(t2.cell(r_idx, 0), lbl, bold=True, size_pt=9.5, align="center", shade=h_fill, rgb=l_rgb)
         _style_cell_text(
             t2.cell(r_idx, 1),
             kr_expr,
             bold=True,
-            size_pt=9.5 if emph_money else 7.8,
+            size_pt=10.8 if emph_money else 9.8,
             rgb=pal["money_rgb"] if emph_money else b_rgb,
         )
         if receipt_expr is not None:
-            _style_cell_text(t2.cell(r_idx, 2), desc_expr, size_pt=7.3, rgb=b_rgb)
-            _style_cell_text(t2.cell(r_idx, 3), "영수자", bold=True, size_pt=7.1, align="center", shade=h_fill, rgb=l_rgb)
-            _style_cell_text(t2.cell(r_idx, 4), receipt_expr, size_pt=7.3, align="right", rgb=pal["date_rgb"])
+            _style_cell_text(t2.cell(r_idx, 2), desc_expr, size_pt=9.3, rgb=b_rgb)
+            _style_cell_text(t2.cell(r_idx, 3), "영수자", bold=True, size_pt=9.2, align="center", shade=h_fill, rgb=l_rgb)
+            _style_cell_text(t2.cell(r_idx, 4), receipt_expr, size_pt=9.5, align="right", rgb=pal["date_rgb"])
         else:
             t2.cell(r_idx, 2).merge(t2.cell(r_idx, 4))
-            desc_size = 9.5 if r_idx == 0 else (9.0 if emph_date else 7.4)
+            desc_size = 10.8 if r_idx == 0 else (10.5 if emph_date else 9.5)
             desc_rgb = pal["money_rgb"] if r_idx == 0 else (pal["date_rgb"] if emph_date else b_rgb)
             _style_cell_text(t2.cell(r_idx, 2), desc_expr, bold=(r_idx == 0 or emph_date), size_pt=desc_size, rgb=desc_rgb)
 
-    # 표준 조항 (제2조 존속기간/인도일은 굵게 강조)
+    # 표준 조항 (9.5pt, 제2조 존속기간/인도일 굵게 강조)
     for idx, art in enumerate(articles):
         pa = doc.add_paragraph(art)
-        pa.paragraph_format.space_before = Pt(0.5)
-        pa.paragraph_format.space_after = Pt(0.5)
+        pa.paragraph_format.space_before = Pt(0.4)
+        pa.paragraph_format.space_after = Pt(0.4)
         r_art = pa.runs[0]
         if idx == 1:  # 제2조 존속기간/인도일 강조
             r_art.bold = True
-            r_art.font.size = Pt(8.3)
+            r_art.font.size = Pt(9.8)
             r_art.font.color.rgb = RGBColor(*pal["date_rgb"])
         else:
-            r_art.font.size = Pt(6.95)
+            r_art.font.size = Pt(9.5)
             r_art.font.color.rgb = RGBColor(*b_rgb)
 
     # 특약사항
     p_sp_h = doc.add_paragraph()
-    p_sp_h.paragraph_format.space_before = Pt(2)
-    p_sp_h.paragraph_format.space_after = Pt(0.8)
+    p_sp_h.paragraph_format.space_before = Pt(1.5)
+    p_sp_h.paragraph_format.space_after = Pt(0.6)
     r_sp_h = p_sp_h.add_run("특약사항")
     r_sp_h.bold = True
-    r_sp_h.font.size = Pt(8.4)
+    r_sp_h.font.size = Pt(11.0)
     r_sp_h.font.color.rgb = RGBColor(*pal["title_rgb"])
 
     p_sp_b = doc.add_paragraph("{{ body_clauses_text }}")
-    p_sp_b.paragraph_format.space_after = Pt(2.5)
-    p_sp_b.runs[0].font.size = Pt(7.7)
+    p_sp_b.paragraph_format.space_after = Pt(2.0)
+    p_sp_b.runs[0].font.size = Pt(9.5)
     p_sp_b.runs[0].font.color.rgb = RGBColor(*b_rgb)
 
     # 마감 문구 및 계약일
@@ -573,18 +580,18 @@ def create_docx_template(
         f"본 계약에 대하여 {p1_lbl}과 {p2_lbl}은 이의 없음을 확인하고 각각 서명 또는 날인 후 {p1_lbl}, {p2_lbl}, 개업공인중개사가 각 1통씩 보관한다."
     )
     p_close.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    p_close.paragraph_format.space_after = Pt(1.2)
-    p_close.runs[0].font.size = Pt(7.0)
+    p_close.paragraph_format.space_after = Pt(1.0)
+    p_close.runs[0].font.size = Pt(8.5)
 
     p_date = doc.add_paragraph()
     p_date.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    p_date.paragraph_format.space_after = Pt(2)
+    p_date.paragraph_format.space_after = Pt(1.5)
     r_date = p_date.add_run("{{ contract_date_kr }}")
     r_date.bold = True
-    r_date.font.size = Pt(9.3)
+    r_date.font.size = Pt(10.8)
     r_date.font.color.rgb = RGBColor(*pal["title_rgb"])
 
-    # 당사자(단독 명의 기본 9행 / 공동명의 ON 시 공동매도인·공동임대인·공동매수인·공동임차인 행 동적 추가, 숫자 표기 없음)
+    # 당사자 + 개업공인중개사 (단독중개: 1열 풀와이드 3행 / 공동중개: 좌우 2열 5행)
     party_blocks: list[tuple[str, str]] = [(p1_lbl, "lessor")]
     if has_co_lessor:
         party_blocks.append((f"공동\n{p1_lbl}", "lessor2"))
@@ -593,11 +600,13 @@ def create_docx_template(
         party_blocks.append((f"공동\n{p2_lbl}", "lessee2"))
 
     co_cnt = int(has_co_lessor) + int(has_co_lessee)
-    total_party_rows = len(party_blocks) * 2 + 5
+    broker_row_count = 5 if has_co_broker else 3
+    total_party_rows = len(party_blocks) * 2 + broker_row_count
     t3 = doc.add_table(rows=total_party_rows, cols=6)
     _set_table_borders(t3, pal["outer_border"], pal["inner_border"])
-    row_h_mm = 6.8 if co_cnt == 0 else (5.8 if co_cnt == 1 else 5.2)
-    cell_font_pt = 8.0 if co_cnt == 0 else (7.8 if co_cnt == 1 else 7.5)
+    extra_lvl = co_cnt + (1 if has_co_broker else 0)
+    row_h_mm = 6.2 if extra_lvl == 0 else (5.5 if extra_lvl == 1 else 4.9)
+    cell_font_pt = 9.8 if extra_lvl == 0 else (9.4 if extra_lvl == 1 else 9.0)
     for row in t3.rows:
         row.height = Mm(row_h_mm)
 
@@ -605,16 +614,16 @@ def create_docx_template(
         r_start = b_idx * 2
         t3.cell(r_start, 0).merge(t3.cell(r_start + 1, 0))
         t3.cell(r_start, 2).merge(t3.cell(r_start, 5))
-        _style_cell_text(t3.cell(r_start, 0), p_label, bold=True, size_pt=cell_font_pt - 0.3, align="center", shade=h_fill, rgb=l_rgb)
-        _style_cell_text(t3.cell(r_start, 1), "주소", bold=True, size_pt=cell_font_pt - 0.3, align="center", shade=h_fill, rgb=l_rgb)
+        _style_cell_text(t3.cell(r_start, 0), p_label, bold=True, size_pt=cell_font_pt - 0.5, align="center", shade=h_fill, rgb=l_rgb)
+        _style_cell_text(t3.cell(r_start, 1), "주소", bold=True, size_pt=cell_font_pt - 0.5, align="center", shade=h_fill, rgb=l_rgb)
         _style_cell_text(t3.cell(r_start, 2), f"{{{{ {prefix}_address }}}}", size_pt=cell_font_pt, rgb=b_rgb)
-        _style_cell_text(t3.cell(r_start + 1, 1), "주민(사업자)번호", bold=True, size_pt=cell_font_pt - 0.7, align="center", shade=h_fill, rgb=l_rgb)
+        _style_cell_text(t3.cell(r_start + 1, 1), "주민(사업자)번호", bold=True, size_pt=cell_font_pt - 0.8, align="center", shade=h_fill, rgb=l_rgb)
         _style_cell_text(t3.cell(r_start + 1, 2), f"{{{{ {prefix}_rrn }}}}", size_pt=cell_font_pt, rgb=b_rgb)
-        _style_cell_text(t3.cell(r_start + 1, 3), "전화", bold=True, size_pt=cell_font_pt - 0.5, align="center", shade=h_fill, rgb=l_rgb)
+        _style_cell_text(t3.cell(r_start + 1, 3), "전화", bold=True, size_pt=cell_font_pt - 0.6, align="center", shade=h_fill, rgb=l_rgb)
         _style_cell_text(
             t3.cell(r_start + 1, 4),
             f"{{{{ {prefix}_phone1 }}}}{{% if {prefix}_phone2 %}} / {{{{ {prefix}_phone2 }}}}{{% endif %}}",
-            size_pt=cell_font_pt - 0.2,
+            size_pt=cell_font_pt - 0.3,
             rgb=b_rgb,
         )
         _style_cell_text(
@@ -627,22 +636,44 @@ def create_docx_template(
         )
 
     b_start = len(party_blocks) * 2
-    t3.cell(b_start, 0).merge(t3.cell(b_start + 4, 0))
-    _style_cell_text(t3.cell(b_start, 0), "개업\n공인\n중개사", bold=True, size_pt=7.3, align="center", shade=h_fill, rgb=l_rgb)
+    if not has_co_broker:
+        # 단독중개: 가로 전체 폭(1열 풀와이드 3행)
+        t3.cell(b_start, 0).merge(t3.cell(b_start + 2, 0))
+        _style_cell_text(t3.cell(b_start, 0), "개업\n공인\n중개사", bold=True, size_pt=cell_font_pt - 0.6, align="center", shade=h_fill, rgb=l_rgb)
+        # 1행: 사무소 소재지 (전체 폭)
+        t3.cell(b_start, 2).merge(t3.cell(b_start, 5))
+        _style_cell_text(t3.cell(b_start, 1), "사무소 소재지", bold=True, size_pt=cell_font_pt - 0.6, align="center", shade=h_fill, rgb=l_rgb)
+        _style_cell_text(t3.cell(b_start, 2), "{{ broker1_address }}", size_pt=cell_font_pt, rgb=b_rgb)
+        # 2행: 사무소 명칭 | 대표 (인)
+        t3.cell(b_start + 1, 2).merge(t3.cell(b_start + 1, 3))
+        _style_cell_text(t3.cell(b_start + 1, 1), "사무소 명칭", bold=True, size_pt=cell_font_pt - 0.6, align="center", shade=h_fill, rgb=l_rgb)
+        _style_cell_text(t3.cell(b_start + 1, 2), "{{ broker1_office }}", bold=True, size_pt=cell_font_pt, rgb=b_rgb)
+        _style_cell_text(t3.cell(b_start + 1, 4), "대 표", bold=True, size_pt=cell_font_pt - 0.6, align="center", shade=h_fill, rgb=l_rgb)
+        _style_cell_text(t3.cell(b_start + 1, 5), "{{ broker1_rep }} (인)", bold=True, size_pt=cell_font_pt, align="right", rgb=pal["date_rgb"])
+        # 3행: 등록번호 | 전화번호 | 소속공인중개사 (인)
+        _style_cell_text(t3.cell(b_start + 2, 1), "등록번호", bold=True, size_pt=cell_font_pt - 0.6, align="center", shade=h_fill, rgb=l_rgb)
+        _style_cell_text(t3.cell(b_start + 2, 2), "{{ broker1_reg_no }}", size_pt=cell_font_pt - 0.2, rgb=b_rgb)
+        _style_cell_text(t3.cell(b_start + 2, 3), "전화번호", bold=True, size_pt=cell_font_pt - 0.6, align="center", shade=h_fill, rgb=l_rgb)
+        _style_cell_text(t3.cell(b_start + 2, 4), "{{ broker1_phone }}", size_pt=cell_font_pt - 0.2, rgb=b_rgb)
+        _style_cell_text(t3.cell(b_start + 2, 5), "소속: {{ broker1_associate }} (인)", size_pt=cell_font_pt - 0.3, align="right", rgb=pal["date_rgb"])
+    else:
+        # 공동중개: 좌우 2열 5행
+        t3.cell(b_start, 0).merge(t3.cell(b_start + 4, 0))
+        _style_cell_text(t3.cell(b_start, 0), "개업\n공인\n중개사", bold=True, size_pt=cell_font_pt - 0.6, align="center", shade=h_fill, rgb=l_rgb)
 
-    broker_rows_meta = [
-        (b_start + 0, "사무소명칭", "{{ broker1_office }}", "{{ broker2_office }}", "left", b_rgb),
-        (b_start + 1, "사무소소재지", "{{ broker1_address }}", "{{ broker2_address }}", "left", b_rgb),
-        (b_start + 2, "대표", "{{ broker1_rep }} (인)", "{{ broker2_rep }} (인)", "right", pal["date_rgb"]),
-        (b_start + 3, "등록번호/전화", "{{ broker1_reg_no }}{% if broker1_phone %} / {{ broker1_phone }}{% endif %}", "{{ broker2_reg_no }}{% if broker2_phone %} / {{ broker2_phone }}{% endif %}", "left", b_rgb),
-        (b_start + 4, "소속공인중개사", "{{ broker1_associate }} (인)", "{{ broker2_associate }} (인)", "right", b_rgb),
-    ]
-    for r_idx, lbl, v1, v2, align, v_rgb in broker_rows_meta:
-        t3.cell(r_idx, 4).merge(t3.cell(r_idx, 5))
-        _style_cell_text(t3.cell(r_idx, 1), lbl, bold=True, size_pt=7.2, align="center", shade=h_fill, rgb=l_rgb)
-        _style_cell_text(t3.cell(r_idx, 2), v1, size_pt=7.4, align=align, rgb=v_rgb)
-        _style_cell_text(t3.cell(r_idx, 3), lbl, bold=True, size_pt=7.2, align="center", shade=h_fill, rgb=l_rgb)
-        _style_cell_text(t3.cell(r_idx, 4), v2, size_pt=7.4, align=align, rgb=v_rgb)
+        broker_rows_meta = [
+            (b_start + 0, "사무소명칭", "{{ broker1_office }}", "{{ broker2_office }}", "left", b_rgb),
+            (b_start + 1, "사무소소재지", "{{ broker1_address }}", "{{ broker2_address }}", "left", b_rgb),
+            (b_start + 2, "대표", "{{ broker1_rep }} (인)", "{{ broker2_rep }} (인)", "right", pal["date_rgb"]),
+            (b_start + 3, "등록번호/전화", "{{ broker1_reg_no }}{% if broker1_phone %} / {{ broker1_phone }}{% endif %}", "{{ broker2_reg_no }}{% if broker2_phone %} / {{ broker2_phone }}{% endif %}", "left", b_rgb),
+            (b_start + 4, "소속공인중개사", "{{ broker1_associate }} (인)", "{{ broker2_associate }} (인)", "right", pal["date_rgb"]),
+        ]
+        for r_idx, lbl, v1, v2, align, v_rgb in broker_rows_meta:
+            t3.cell(r_idx, 4).merge(t3.cell(r_idx, 5))
+            _style_cell_text(t3.cell(r_idx, 1), lbl, bold=True, size_pt=cell_font_pt - 0.7, align="center", shade=h_fill, rgb=l_rgb)
+            _style_cell_text(t3.cell(r_idx, 2), v1, size_pt=cell_font_pt - 0.4, align=align, rgb=v_rgb)
+            _style_cell_text(t3.cell(r_idx, 3), lbl, bold=True, size_pt=cell_font_pt - 0.7, align="center", shade=h_fill, rgb=l_rgb)
+            _style_cell_text(t3.cell(r_idx, 4), v2, size_pt=cell_font_pt - 0.4, align=align, rgb=v_rgb)
 
     # 조건부 2페이지 [별지] 특약사항
     doc.add_paragraph("{%p if is_annex %}")
@@ -677,10 +708,12 @@ def create_docx_template(
     if has_co_lessee:
         sign_parts.append(f"공동{p2_lbl} : {{{{ lessee2_name }}}} (인)")
     sign_parts.append("개업공인중개사 : {{ broker1_rep }} (인)")
+    if has_co_broker:
+        sign_parts.append("공동중개사 : {{ broker2_rep }} (인)")
     p_ax_sign = doc.add_paragraph("   /   ".join(sign_parts))
     p_ax_sign.alignment = WD_ALIGN_PARAGRAPH.CENTER
     p_ax_sign.runs[0].bold = True
-    p_ax_sign.runs[0].font.size = Pt(8.2)
+    p_ax_sign.runs[0].font.size = Pt(9.5)
     p_ax_sign.runs[0].font.color.rgb = RGBColor(*pal["title_rgb"])
 
     doc.add_paragraph("{%p endif %}")
@@ -689,7 +722,7 @@ def create_docx_template(
     return target
 
 
-DOCX_SCHEMA_VERSION = "v4_property_deal_2step"
+DOCX_SCHEMA_VERSION = "v5_pro_design_single_broker"
 
 
 def ensure_templates(force_rebuild_docx: bool = False) -> None:
@@ -816,7 +849,7 @@ def _prepare_html_for_pdf_engine(html_str: str) -> str:
       }
       .outer-frame {
         width: 100% !important;
-        min-height: 277mm !important;
+        min-height: 276mm !important;
       }
     </style>
     </head>"""
@@ -949,6 +982,7 @@ def render_bundle_html(
     )
     c_co = int(contract_context.get("co_party_count") or 0)
     d_co = int(disc_context.get("co_party_count") or 0)
+    c_cb = " co-broker-on" if contract_context.get("has_co_broker") else ""
     c_mode = "bw" if contract_context.get("color_mode") == "bw" else "color"
     return f"""<!DOCTYPE html>
 <html lang="ko">
@@ -974,7 +1008,7 @@ def render_bundle_html(
     }}
   </style>
 </head>
-<body class="mode-{c_mode} co-parties-{c_co} co-disc-{d_co}">
+<body class="mode-{c_mode} co-parties-{c_co}{c_cb} co-disc-{d_co}">
 {toolbar_html}
 <div class="preview-wrapper">
   <div class="bundle-contract-wrap">
@@ -1095,11 +1129,11 @@ def _append_disclosure_section_to_docx(docx_bytes: bytes, disc_context: dict[str
 
     def _add_sec_heading(text: str) -> None:
         p = doc.add_paragraph()
-        p.paragraph_format.space_before = Pt(4)
-        p.paragraph_format.space_after = Pt(2)
+        p.paragraph_format.space_before = Pt(3.5)
+        p.paragraph_format.space_after = Pt(1.5)
         r = p.add_run(text)
         r.bold = True
-        r.font.size = Pt(9.2)
+        r.font.size = Pt(10.8)
         r.font.color.rgb = RGBColor(*pal["title_rgb"])
         _apply_korean_font(r)
 
@@ -1113,13 +1147,13 @@ def _append_disclosure_section_to_docx(docx_bytes: bytes, disc_context: dict[str
                 row.cells[c_idx].width = w
             if k2 == "__SPAN__":
                 row.cells[1].merge(row.cells[3])
-                _style_cell_text(row.cells[0], k1, bold=True, size_pt=7.8, align="center", shade=hdr_fill, rgb=pal["label_rgb"])
-                _style_cell_text(row.cells[1], v1, bold=False, size_pt=7.8, align="left", rgb=pal["body_rgb"])
+                _style_cell_text(row.cells[0], k1, bold=True, size_pt=9.2, align="center", shade=hdr_fill, rgb=pal["label_rgb"])
+                _style_cell_text(row.cells[1], v1, bold=False, size_pt=9.4, align="left", rgb=pal["body_rgb"])
             else:
-                _style_cell_text(row.cells[0], k1, bold=True, size_pt=7.8, align="center", shade=hdr_fill, rgb=pal["label_rgb"])
-                _style_cell_text(row.cells[1], v1, bold=False, size_pt=7.8, align="left", rgb=pal["body_rgb"])
-                _style_cell_text(row.cells[2], k2, bold=True, size_pt=7.8, align="center", shade=hdr_fill, rgb=pal["label_rgb"])
-                _style_cell_text(row.cells[3], v2, bold=False, size_pt=7.8, align="left", rgb=pal["body_rgb"])
+                _style_cell_text(row.cells[0], k1, bold=True, size_pt=9.2, align="center", shade=hdr_fill, rgb=pal["label_rgb"])
+                _style_cell_text(row.cells[1], v1, bold=False, size_pt=9.4, align="left", rgb=pal["body_rgb"])
+                _style_cell_text(row.cells[2], k2, bold=True, size_pt=9.2, align="center", shade=hdr_fill, rgb=pal["label_rgb"])
+                _style_cell_text(row.cells[3], v2, bold=False, size_pt=9.4, align="left", rgb=pal["body_rgb"])
 
     # 확인·설명 근거자료 및 대상물건 상태 자료요구 사항
     _add_sec_heading("■ 확인·설명 근거자료 및 자료요구 사항")
@@ -1298,6 +1332,7 @@ def _append_disclosure_section_to_docx(docx_bytes: bytes, disc_context: dict[str
             ("공동매수인\n(공동임차인)", dc("p2_2_address"), dc("p2_2_name"), dc("p2_2_birth"), dc("p2_2_phone"))
         )
 
+    has_co_broker = bool(disc_context.get("has_co_broker", disc_context.get("use_co_broker", False)))
     broker_entries = [
         (
             "개업\n공인중개사",
@@ -1308,16 +1343,19 @@ def _append_disclosure_section_to_docx(docx_bytes: bytes, disc_context: dict[str
             dc("broker1_address"),
             dc("broker1_phone"),
         ),
-        (
-            "개업\n공인중개사",
-            dc("broker2_reg_no"),
-            dc("broker2_rep"),
-            dc("broker2_office"),
-            dc("broker2_associate"),
-            dc("broker2_address"),
-            dc("broker2_phone"),
-        ),
     ]
+    if has_co_broker:
+        broker_entries.append(
+            (
+                "공동\n개업중개사",
+                dc("broker2_reg_no"),
+                dc("broker2_rep"),
+                dc("broker2_office"),
+                dc("broker2_associate"),
+                dc("broker2_address"),
+                dc("broker2_phone"),
+            )
+        )
 
     total_sig_rows = len(sig_entries) * 2 + len(broker_entries) * 3
     sig_tbl = doc.add_table(rows=total_sig_rows, cols=5)
@@ -1332,15 +1370,15 @@ def _append_disclosure_section_to_docx(docx_bytes: bytes, disc_context: dict[str
             r0.cells[ci].width = w
             r1.cells[ci].width = w
         r0.cells[0].merge(r1.cells[0])
-        _style_cell_text(r0.cells[0], role_lbl, bold=True, size_pt=7.5, align="center", shade=hdr_fill, rgb=pal["label_rgb"])
-        _style_cell_text(r0.cells[1], "주 소", bold=True, size_pt=7.5, align="center", shade=hdr_fill, rgb=pal["label_rgb"])
-        _style_cell_text(r0.cells[2], addr, bold=False, size_pt=7.5, align="left", rgb=pal["body_rgb"])
-        _style_cell_text(r0.cells[3], "성 명", bold=True, size_pt=7.5, align="center", shade=hdr_fill, rgb=pal["label_rgb"])
-        _style_cell_text(r0.cells[4], f"{name}   (서명 또는 날인)".strip(), bold=False, size_pt=7.5, align="left", rgb=pal["body_rgb"])
-        _style_cell_text(r1.cells[1], "생년월일", bold=True, size_pt=7.5, align="center", shade=hdr_fill, rgb=pal["label_rgb"])
-        _style_cell_text(r1.cells[2], birth, bold=False, size_pt=7.5, align="left", rgb=pal["body_rgb"])
-        _style_cell_text(r1.cells[3], "전화번호", bold=True, size_pt=7.5, align="center", shade=hdr_fill, rgb=pal["label_rgb"])
-        _style_cell_text(r1.cells[4], phone, bold=False, size_pt=7.5, align="left", rgb=pal["body_rgb"])
+        _style_cell_text(r0.cells[0], role_lbl, bold=True, size_pt=9.2, align="center", shade=hdr_fill, rgb=pal["label_rgb"])
+        _style_cell_text(r0.cells[1], "주 소", bold=True, size_pt=9.2, align="center", shade=hdr_fill, rgb=pal["label_rgb"])
+        _style_cell_text(r0.cells[2], addr, bold=False, size_pt=9.5, align="left", rgb=pal["body_rgb"])
+        _style_cell_text(r0.cells[3], "성 명", bold=True, size_pt=9.2, align="center", shade=hdr_fill, rgb=pal["label_rgb"])
+        _style_cell_text(r0.cells[4], f"{name}   (인)".strip(), bold=True, size_pt=9.5, align="right", rgb=pal["date_rgb"])
+        _style_cell_text(r1.cells[1], "생년월일", bold=True, size_pt=9.2, align="center", shade=hdr_fill, rgb=pal["label_rgb"])
+        _style_cell_text(r1.cells[2], birth, bold=False, size_pt=9.5, align="left", rgb=pal["body_rgb"])
+        _style_cell_text(r1.cells[3], "전화번호", bold=True, size_pt=9.2, align="center", shade=hdr_fill, rgb=pal["label_rgb"])
+        _style_cell_text(r1.cells[4], phone, bold=False, size_pt=9.5, align="left", rgb=pal["body_rgb"])
         r_cursor += 2
 
     for role_lbl, reg_no, rep, office, assoc, b_addr, b_phone in broker_entries:
@@ -1352,19 +1390,18 @@ def _append_disclosure_section_to_docx(docx_bytes: bytes, disc_context: dict[str
             r1.cells[ci].width = w
             r2.cells[ci].width = w
         r0.cells[0].merge(r2.cells[0])
-        _style_cell_text(r0.cells[0], role_lbl, bold=True, size_pt=7.5, align="center", shade=hdr_fill, rgb=pal["label_rgb"])
-        _style_cell_text(r0.cells[1], "등록번호", bold=True, size_pt=7.5, align="center", shade=hdr_fill, rgb=pal["label_rgb"])
-        _style_cell_text(r0.cells[2], reg_no, bold=False, size_pt=7.5, align="left", rgb=pal["body_rgb"])
-        _style_cell_text(r0.cells[3], "성명(대표자)", bold=True, size_pt=7.5, align="center", shade=hdr_fill, rgb=pal["label_rgb"])
-        _style_cell_text(r0.cells[4], f"{rep}   (서명 및 날인)".strip(), bold=False, size_pt=7.5, align="left", rgb=pal["body_rgb"])
-        _style_cell_text(r1.cells[1], "사무소 명칭", bold=True, size_pt=7.5, align="center", shade=hdr_fill, rgb=pal["label_rgb"])
-        _style_cell_text(r1.cells[2], office, bold=False, size_pt=7.5, align="left", rgb=pal["body_rgb"])
-        _style_cell_text(r1.cells[3], "소속공인중개사", bold=True, size_pt=7.5, align="center", shade=hdr_fill, rgb=pal["label_rgb"])
-        _style_cell_text(r1.cells[4], f"{assoc}   (서명 및 날인)".strip(), bold=False, size_pt=7.5, align="left", rgb=pal["body_rgb"])
-        _style_cell_text(r2.cells[1], "사무소 소재지", bold=True, size_pt=7.5, align="center", shade=hdr_fill, rgb=pal["label_rgb"])
-        _style_cell_text(r2.cells[2], b_addr, bold=False, size_pt=7.5, align="left", rgb=pal["body_rgb"])
-        _style_cell_text(r2.cells[3], "전화번호", bold=True, size_pt=7.5, align="center", shade=hdr_fill, rgb=pal["label_rgb"])
-        _style_cell_text(r2.cells[4], b_phone, bold=False, size_pt=7.5, align="left", rgb=pal["body_rgb"])
+        r0.cells[2].merge(r0.cells[4])
+        _style_cell_text(r0.cells[0], role_lbl, bold=True, size_pt=9.2, align="center", shade=hdr_fill, rgb=pal["label_rgb"])
+        _style_cell_text(r0.cells[1], "사무소 소재지", bold=True, size_pt=9.0, align="center", shade=hdr_fill, rgb=pal["label_rgb"])
+        _style_cell_text(r0.cells[2], b_addr, bold=False, size_pt=9.5, align="left", rgb=pal["body_rgb"])
+        _style_cell_text(r1.cells[1], "사무소 명칭", bold=True, size_pt=9.0, align="center", shade=hdr_fill, rgb=pal["label_rgb"])
+        _style_cell_text(r1.cells[2], office, bold=True, size_pt=9.5, align="left", rgb=pal["body_rgb"])
+        _style_cell_text(r1.cells[3], "대 표", bold=True, size_pt=9.0, align="center", shade=hdr_fill, rgb=pal["label_rgb"])
+        _style_cell_text(r1.cells[4], f"{rep}   (인)".strip(), bold=True, size_pt=9.5, align="right", rgb=pal["date_rgb"])
+        _style_cell_text(r2.cells[1], "등록번호/전화", bold=True, size_pt=8.8, align="center", shade=hdr_fill, rgb=pal["label_rgb"])
+        _style_cell_text(r2.cells[2], f"{reg_no}{' / ' + b_phone if b_phone else ''}".strip(" /"), bold=False, size_pt=9.3, align="left", rgb=pal["body_rgb"])
+        _style_cell_text(r2.cells[3], "소속공인중개사", bold=True, size_pt=8.8, align="center", shade=hdr_fill, rgb=pal["label_rgb"])
+        _style_cell_text(r2.cells[4], f"{assoc}   (인)".strip(), bold=False, size_pt=9.3, align="right", rgb=pal["date_rgb"])
         r_cursor += 3
 
     out = io.BytesIO()
@@ -1384,9 +1421,10 @@ def generate_docx(
     color_mode = "bw" if context.get("color_mode") == "bw" else "color"
     has_co_lessor = bool(context.get("has_co_lessor", False))
     has_co_lessee = bool(context.get("has_co_lessee", False))
-    tpl_path = get_docx_template_path(contract_type, color_mode, has_co_lessor, has_co_lessee)
+    has_co_broker = bool(context.get("has_co_broker", context.get("use_co_broker", False)))
+    tpl_path = get_docx_template_path(contract_type, color_mode, has_co_lessor, has_co_lessee, has_co_broker)
     if not tpl_path.exists():
-        create_docx_template(contract_type, color_mode, tpl_path, has_co_lessor, has_co_lessee)
+        create_docx_template(contract_type, color_mode, tpl_path, has_co_lessor, has_co_lessee, has_co_broker)
 
     tpl = DocxTemplate(str(tpl_path))
     render_ctx = dict(context)

@@ -863,8 +863,28 @@ def build_contract_context(form_data: dict[str, Any]) -> dict[str, Any]:
         has_co_lessee = bool(form_data.get("use_co_lessee"))
     else:
         has_co_lessee = any(lessee2_vals)
+    broker2_vals = (
+        clean_str(form_data.get("broker2_office")),
+        clean_str(form_data.get("broker2_address")),
+        clean_str(form_data.get("broker2_rep")),
+        clean_str(form_data.get("broker2_reg_no")),
+        clean_str(form_data.get("broker2_phone")),
+        clean_str(form_data.get("broker2_associate")),
+    )
+    if "use_co_broker" in form_data:
+        use_co_broker = bool(form_data.get("use_co_broker"))
+    else:
+        use_co_broker = any(broker2_vals)
+
     co_party_count = int(has_co_lessor) + int(has_co_lessee)
-    dynamic_inline_lines = MAX_INLINE_CLAUSE_LINES if co_party_count == 0 else (8 if co_party_count == 1 else 7)
+    extra_layout_rows = co_party_count + (1 if use_co_broker else 0)
+    # 확대된 서식 글씨(9.5~11pt) 및 공동명의/공동중개 행 추가 시에도 항상 A4 1페이지에 딱 맞도록 특약 본문 허용 줄수 자동 조절
+    if extra_layout_rows == 0:
+        dynamic_inline_lines = 7
+    elif extra_layout_rows == 1:
+        dynamic_inline_lines = 5
+    else:
+        dynamic_inline_lines = 4
 
     full_clauses_text, estimated_lines, is_annex = format_numbered_clauses(
         rendered_clauses,
@@ -882,7 +902,6 @@ def build_contract_context(form_data: dict[str, Any]) -> dict[str, Any]:
         body_clauses_lines = full_clauses_text.splitlines() if full_clauses_text else []
         annex_clauses_lines = []
 
-    use_co_broker = bool(form_data.get("use_co_broker", False))
     color_mode = "bw" if clean_str(form_data.get("color_mode")) == "bw" else "color"
     cat_key = meta.get("category", "주거")
     sig_pal = DOC_SIGNATURE_PALETTES.get(cat_key, DOC_SIGNATURE_PALETTES["주거"])
@@ -1032,12 +1051,13 @@ def build_contract_context(form_data: dict[str, Any]) -> dict[str, Any]:
         "broker1_phone": format_korean_phone(clean_str(form_data.get("broker1_phone"))),
         "broker1_associate": clean_str(form_data.get("broker1_associate")),
         "use_co_broker": use_co_broker,
-        "broker2_office": clean_str(form_data.get("broker2_office")) if use_co_broker else "",
-        "broker2_address": clean_str(form_data.get("broker2_address")) if use_co_broker else "",
-        "broker2_rep": clean_str(form_data.get("broker2_rep")) if use_co_broker else "",
-        "broker2_reg_no": clean_str(form_data.get("broker2_reg_no")) if use_co_broker else "",
-        "broker2_phone": format_korean_phone(clean_str(form_data.get("broker2_phone"))) if use_co_broker else "",
-        "broker2_associate": clean_str(form_data.get("broker2_associate")) if use_co_broker else "",
+        "has_co_broker": use_co_broker,
+        "broker2_office": broker2_vals[0] if use_co_broker else "",
+        "broker2_address": broker2_vals[1] if use_co_broker else "",
+        "broker2_rep": broker2_vals[2] if use_co_broker else "",
+        "broker2_reg_no": broker2_vals[3] if use_co_broker else "",
+        "broker2_phone": format_korean_phone(broker2_vals[4]) if use_co_broker else "",
+        "broker2_associate": broker2_vals[5] if use_co_broker else "",
     }
 
     return context

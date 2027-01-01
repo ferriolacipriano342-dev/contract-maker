@@ -9,7 +9,7 @@
   <style>
     @page {
       size: A4 portrait;
-      margin: 10mm;
+      margin: 8mm 9mm;
     }
 
     * {
@@ -23,9 +23,10 @@
       padding: 0;
       background: #e9edf2;
       font-family: 'Pretendard', 'Noto Sans KR', 'Malgun Gothic', '맑은 고딕', 'NanumGothic', 'Nanum Gothic', 'Apple SD Gothic Neo', sans-serif;
-      color: #0f172a;
-      font-size: 8.3pt;
-      line-height: 1.34;
+      color: #0F172A;
+      font-size: 9.5pt;
+      line-height: 1.35;
+      word-break: keep-all;
       overflow-x: hidden;
     }
 
@@ -102,7 +103,7 @@
       position: relative;
       width: 210mm;
       min-height: 297mm;
-      padding: 10mm;
+      padding: 8mm 9mm;
       background: #ffffff;
       box-shadow: 0 4px 18px rgba(15, 23, 42, 0.16);
       overflow: hidden;
@@ -112,8 +113,8 @@
     .outer-frame {
       position: relative;
       width: 100%;
-      min-height: 277mm;
-      border: 1.2pt solid var(--doc-primary, #1e3a5f);
+      min-height: 281mm;
+      border: 1.8px solid var(--doc-primary, #1E3A5F);
       border-radius: 3px;
       display: flex;
       flex-direction: column;
@@ -231,19 +232,19 @@
     .title-modern {
       font-family: 'Pretendard', 'Noto Sans KR', 'Malgun Gothic', '맑은 고딕', sans-serif;
       text-align: center;
-      font-size: 22px;
+      font-size: 19pt;
       font-weight: 800;
-      letter-spacing: 0.16em;
-      padding-left: 0.16em;
-      color: #0f172a;
-      line-height: 1.18;
+      letter-spacing: 0.12em;
+      padding-left: 0.12em;
+      color: #0F172A;
+      line-height: 1.15;
       white-space: nowrap;
     }
 
     .title-modern.title-long {
-      font-size: 20px;
-      letter-spacing: 0.12em;
-      padding-left: 0.12em;
+      font-size: 18pt;
+      letter-spacing: 0.08em;
+      padding-left: 0.08em;
     }
 
     .title-accent-line {
@@ -303,60 +304,63 @@
     }
 
     .intro-line {
-      margin: 4px 0 1px 0;
+      margin: 2.5px 0 1px 0;
       text-align: left;
-      font-size: 7.4pt;
-      color: #334155;
+      font-size: 8.8pt;
+      color: #1E293B;
       padding: 0 4px;
+      word-break: keep-all;
     }
 
     .section-title {
-      font-size: 8.3pt;
+      font-size: 11pt;
       font-weight: 800;
-      padding: 3px 8px;
+      padding: 2.5px 8px;
       background: var(--doc-tint, #edf2f8);
-      color: var(--doc-primary, #1e3a5f);
-      border-top: 0.9pt solid #cbd5e1;
-      border-left: 3.5px solid var(--doc-primary, #1e3a5f);
-      letter-spacing: 0.3px;
+      color: var(--doc-primary, #1E3A5F);
+      border-top: 1.5px solid var(--doc-primary, #1E3A5F);
+      border-left: 4px solid var(--doc-primary, #1E3A5F);
+      letter-spacing: 0.2px;
     }
 
     table.contract-table {
       width: 100%;
       border-collapse: collapse;
       table-layout: fixed;
-      border-top: 0.9pt solid var(--doc-primary, #1e3a5f);
-      border-bottom: 0.9pt solid var(--doc-primary, #1e3a5f);
+      border-top: 1.5px solid var(--doc-primary, #1E3A5F);
+      border-bottom: 1.5px solid var(--doc-primary, #1E3A5F);
     }
 
     table.contract-table th,
     table.contract-table td {
-      border: 0.65pt solid #cbd5e1;
-      padding: 2.5px 6px;
+      border: 0.75px solid #CBD5E1;
+      padding: 2px 5px;
       vertical-align: middle;
-      font-size: 7.75pt;
-      color: #0f172a;
-      word-break: break-all;
+      font-size: 10.2pt;
+      color: #0F172A;
+      word-break: keep-all;
+      overflow-wrap: break-word;
     }
 
     table.contract-table tr > :first-child { border-left: none; }
     table.contract-table tr > :last-child { border-right: none; }
 
     .lbl {
-      background: #f8fafc;
+      background: #F1F5F9;
       text-align: center;
       font-weight: 700;
-      color: #1e293b;
+      font-size: 9.5pt !important;
+      color: #1E293B;
     }
 
     .lbl-tight {
-      background: #f8fafc;
+      background: #F1F5F9;
       text-align: center;
       font-weight: 700;
-      font-size: 7.0pt !important;
-      line-height: 1.15;
-      padding: 2px 3px !important;
-      color: #1e293b;
+      font-size: 9.0pt !important;
+      line-height: 1.12;
+      padding: 1.8px 2.5px !important;
+      color: #1E293B;
     }
 
     .val-left { text-align: left; }
@@ -366,64 +370,68 @@
 
     /* 모던 디지털 서식 주요사항 강조 */
     .emph-addr {
-      font-size: 9.5pt !important;
+      font-size: 10.8pt !important;
       font-weight: 800 !important;
-      color: #0f172a;
+      color: #0F172A;
       letter-spacing: 0.1px;
     }
 
     .emph-money {
-      font-size: 9.6pt !important;
+      font-size: 11pt !important;
       font-weight: 800 !important;
-      color: var(--doc-primary, #1e3a5f);
-      background: var(--doc-money-bg, #f8fafc);
+      color: var(--doc-primary, #1E3A5F);
+      background: var(--doc-money-bg, #F8FAFC);
     }
 
     .emph-date {
-      font-size: 9.1pt !important;
+      font-size: 10.5pt !important;
       font-weight: 800 !important;
-      color: #991b1b;
+      color: #991B1B;
     }
 
     .date-y { display: inline-block; min-width: 34px; text-align: center; }
     .date-md { display: inline-block; min-width: 18px; text-align: center; }
 
     .article-intro {
-      padding: 2.5px 8px;
-      font-size: 7.5pt;
-      color: #1e293b;
+      padding: 2px 8px;
+      font-size: 9.5pt;
+      color: #0F172A;
+      word-break: keep-all;
     }
 
     .article-intro strong {
       margin-right: 6px;
-      color: var(--doc-primary, #1e3a5f);
+      font-size: 10.5pt;
+      color: var(--doc-primary, #1E3A5F);
     }
 
     .sub-note {
-      padding: 2.5px 8px;
-      font-size: 7.25pt;
+      padding: 2px 8px;
+      font-size: 8.6pt;
       color: #475569;
-      border-bottom: 0.6pt solid #cbd5e1;
-      background: #fcfdff;
+      border-bottom: 0.75px solid #CBD5E1;
+      background: #FCFDFE;
+      word-break: keep-all;
     }
 
     .articles-box {
-      padding: 4px 8px;
-      font-size: 7.1pt;
-      line-height: 1.34;
-      color: #1e293b;
-      border-bottom: 0.9pt solid #cbd5e1;
+      padding: 3px 7px;
+      font-size: 9.5pt;
+      line-height: 1.35;
+      color: #0F172A;
+      border-bottom: 1px solid #CBD5E1;
+      word-break: keep-all;
     }
 
     .article-item {
-      margin-bottom: 2px;
+      margin-bottom: 1.5px;
       text-align: justify;
     }
 
     .article-item:last-child { margin-bottom: 0; }
     .article-item strong {
       font-weight: 700;
-      color: #0f172a;
+      color: #0F172A;
     }
 
     .special-box {
@@ -431,139 +439,211 @@
       display: flex;
       flex-direction: column;
       justify-content: space-between;
-      padding: 5px 9px 4px 9px;
-      min-height: 29mm;
+      padding: 4px 8px 3px 8px;
+      min-height: 18mm;
     }
 
     .special-heading {
-      font-size: 8.3pt;
+      font-size: 11pt;
       font-weight: 800;
-      color: var(--doc-primary, #1e3a5f);
-      margin-bottom: 3px;
-      padding-bottom: 2px;
-      border-bottom: 0.75pt solid #e2e8f0;
+      color: var(--doc-primary, #1E3A5F);
+      margin-bottom: 2px;
+      padding-bottom: 1.5px;
+      border-bottom: 1px solid #CBD5E1;
     }
 
     .special-content {
-      font-size: 7.9pt;
-      line-height: 1.44;
-      color: #0f172a;
+      font-size: 9.5pt;
+      line-height: 1.38;
+      color: #0F172A;
       white-space: pre-wrap;
-      word-break: break-word;
+      word-break: keep-all;
+      overflow-wrap: break-word;
     }
 
     .annex-notice {
-      margin-top: 8px;
-      padding: 9px 12px;
-      border: 1pt dashed var(--doc-primary, #1e3a5f);
+      margin-top: 6px;
+      padding: 7px 10px;
+      border: 1.2px dashed var(--doc-primary, #1E3A5F);
       border-radius: 5px;
-      background: var(--doc-tint, #f8fafc);
-      color: var(--doc-primary, #1e3a5f);
+      background: var(--doc-tint, #F8FAFC);
+      color: var(--doc-primary, #1E3A5F);
       font-weight: 800;
       text-align: center;
-      font-size: 9.0pt;
+      font-size: 10pt;
     }
 
     .closing-block {
       margin-top: auto;
-      padding-top: 4px;
+      padding-top: 3px;
       text-align: center;
     }
 
     .closing-text {
-      font-size: 7.15pt;
+      font-size: 8.6pt;
       color: #334155;
-      margin-bottom: 2px;
+      margin-bottom: 1.5px;
+      word-break: keep-all;
     }
 
     .contract-date {
-      font-size: 9.5pt;
+      font-size: 10.8pt;
       font-weight: 800;
       letter-spacing: 1px;
-      color: var(--doc-primary, #1e3a5f);
-      margin-bottom: 2px;
+      color: var(--doc-primary, #1E3A5F);
+      margin-bottom: 1.5px;
     }
 
     table.party-table {
       width: 100%;
       border-collapse: collapse;
       table-layout: fixed;
-      border-top: 1.1pt solid var(--doc-primary, #1e3a5f);
+      border-top: 1.6px solid var(--doc-primary, #1E3A5F);
     }
 
     table.party-table td {
-      border: 0.65pt solid #cbd5e1;
-      padding: 3.5px 5px;
-      font-size: 8.1pt;
-      color: #0f172a;
+      border: 0.75px solid #CBD5E1;
+      padding: 2.2px 5px;
+      font-size: 10pt;
+      color: #0F172A;
       vertical-align: middle;
-      height: 24px;
-      word-break: break-all;
+      height: 22px;
+      word-break: keep-all;
+      overflow-wrap: break-word;
     }
 
     table.party-table tr > :first-child { border-left: none; }
     table.party-table tr > :last-child { border-right: none; }
     table.party-table tr:last-child td { border-bottom: none; }
-    table.party-table tr.party-group-top td { border-top: 1.0pt solid var(--doc-primary, #1e3a5f) !important; }
-    table.party-table tr.party-sub-top td { border-top: 0.75pt dashed #94a3b8 !important; }
+    table.party-table tr.party-group-top td { border-top: 1.5px solid var(--doc-primary, #1E3A5F) !important; }
+    table.party-table tr.party-sub-top td { border-top: 0.75px dashed #94A3B8 !important; }
 
-    /* 공동명의 행이 추가될 때만 특약사항·당사자 행 높이를 자동 보정해 A4 1페이지 유지 (해제 시 원복) */
-    body.co-parties-1 .special-box {
-      min-height: 22mm;
-      padding: 4.5px 9px 3.5px 9px;
+    /* 공동명의·공동중개 행이 추가될 때만 특약사항·표 여백을 자동 보정해 항상 A4 1페이지 유지 (해제 시 원복) */
+    body.co-parties-1 .header-box,
+    body.co-broker-on .header-box {
+      padding: 4px 10px 2px 10px;
     }
-    body.co-parties-1 .special-content {
-      font-size: 7.8pt;
-      line-height: 1.40;
+    body.co-parties-1 table.contract-table th,
+    body.co-parties-1 table.contract-table td,
+    body.co-broker-on table.contract-table th,
+    body.co-broker-on table.contract-table td {
+      padding: 1.5px 5px;
+      line-height: 1.24;
     }
-    body.co-parties-1 table.party-table td {
-      padding: 2.6px 5px;
-      font-size: 7.9pt;
-      height: 21.5px;
+    body.co-parties-1 .articles-box,
+    body.co-broker-on .articles-box {
+      padding: 2px 7px;
+      line-height: 1.28;
     }
-    body.co-parties-2 .special-box {
-      min-height: 17mm;
-      padding: 4px 9px 3px 9px;
+    body.co-parties-1 .article-item,
+    body.co-broker-on .article-item {
+      margin-bottom: 1px;
     }
-    body.co-parties-2 .special-heading {
-      font-size: 8.1pt;
-      margin-bottom: 2px;
-      padding-bottom: 1.5px;
+    body.co-parties-1 .special-box,
+    body.co-broker-on .special-box {
+      min-height: 10mm;
+      padding: 2.5px 8px 2px 8px;
     }
-    body.co-parties-2 .special-content {
-      font-size: 7.7pt;
-      line-height: 1.38;
+    body.co-parties-1 .special-content,
+    body.co-broker-on .special-content {
+      font-size: 9.5pt;
+      line-height: 1.32;
     }
-    body.co-parties-2 .annex-notice {
-      margin-top: 5px;
-      padding: 7px 10px;
-      font-size: 8.6pt;
+    body.co-parties-1 table.party-table td,
+    body.co-broker-on table.party-table td {
+      padding: 1.4px 4px;
+      font-size: 9.5pt;
+      height: 18px;
+      line-height: 1.2;
     }
-    body.co-parties-2 .closing-block {
-      padding-top: 2.5px;
+    body.co-parties-2 .header-box,
+    body.co-parties-1.co-broker-on .header-box,
+    body.co-parties-2.co-broker-on .header-box {
+      padding: 3px 10px 1.5px 10px;
     }
-    body.co-parties-2 .closing-text {
-      font-size: 7.0pt;
-      margin-bottom: 1.5px;
+    body.co-parties-2 .section-title,
+    body.co-parties-1.co-broker-on .section-title,
+    body.co-parties-2.co-broker-on .section-title {
+      padding: 1.5px 8px;
+      font-size: 10.5pt;
     }
-    body.co-parties-2 .contract-date {
+    body.co-parties-2 table.contract-table th,
+    body.co-parties-2 table.contract-table td,
+    body.co-parties-1.co-broker-on table.contract-table th,
+    body.co-parties-1.co-broker-on table.contract-table td,
+    body.co-parties-2.co-broker-on table.contract-table th,
+    body.co-parties-2.co-broker-on table.contract-table td {
+      padding: 1px 4.5px;
+      font-size: 9.5pt;
+      line-height: 1.2;
+    }
+    body.co-parties-2 .articles-box,
+    body.co-parties-1.co-broker-on .articles-box,
+    body.co-parties-2.co-broker-on .articles-box {
+      padding: 1.5px 7px;
+      font-size: 9.0pt;
+      line-height: 1.22;
+    }
+    body.co-parties-2 .special-box,
+    body.co-parties-1.co-broker-on .special-box,
+    body.co-parties-2.co-broker-on .special-box {
+      min-height: 6mm;
+      padding: 2px 8px 1.5px 8px;
+    }
+    body.co-parties-2 .special-heading,
+    body.co-parties-1.co-broker-on .special-heading,
+    body.co-parties-2.co-broker-on .special-heading {
+      font-size: 10pt;
+      margin-bottom: 1px;
+      padding-bottom: 1px;
+    }
+    body.co-parties-2 .special-content,
+    body.co-parties-1.co-broker-on .special-content,
+    body.co-parties-2.co-broker-on .special-content {
+      font-size: 9.1pt;
+      line-height: 1.26;
+    }
+    body.co-parties-2 .annex-notice,
+    body.co-parties-1.co-broker-on .annex-notice,
+    body.co-parties-2.co-broker-on .annex-notice {
+      margin-top: 2px;
+      padding: 4px 8px;
       font-size: 9.2pt;
-      margin-bottom: 1.5px;
     }
-    body.co-parties-2 table.party-table td {
-      padding: 2px 5px;
-      font-size: 7.75pt;
-      height: 19.5px;
+    body.co-parties-2 .closing-block,
+    body.co-parties-1.co-broker-on .closing-block,
+    body.co-parties-2.co-broker-on .closing-block {
+      padding-top: 1.5px;
+    }
+    body.co-parties-2 .closing-text,
+    body.co-parties-1.co-broker-on .closing-text,
+    body.co-parties-2.co-broker-on .closing-text {
+      font-size: 8.0pt;
+      margin-bottom: 1px;
+    }
+    body.co-parties-2 .contract-date,
+    body.co-parties-1.co-broker-on .contract-date,
+    body.co-parties-2.co-broker-on .contract-date {
+      font-size: 10pt;
+      margin-bottom: 1px;
+    }
+    body.co-parties-2 table.party-table td,
+    body.co-parties-1.co-broker-on table.party-table td,
+    body.co-parties-2.co-broker-on table.party-table td {
+      padding: 1px 4px;
+      font-size: 9.0pt;
+      height: 16px;
+      line-height: 1.15;
     }
 
     .v-lbl {
-      background: #f8fafc;
+      background: #F1F5F9;
       text-align: center;
       font-weight: 700;
-      font-size: 7.4pt !important;
-      line-height: 1.2;
+      font-size: 9.0pt !important;
+      line-height: 1.15;
       padding: 1.5px 1px !important;
-      color: var(--doc-primary, #1e3a5f);
+      color: var(--doc-primary, #1E3A5F);
     }
 
     .seal-cell {
@@ -574,11 +654,13 @@
     }
 
     .seal-mark {
-      color: #b91c1c;
-      font-size: 7.8pt;
+      color: #B91C1C;
+      font-size: 9.5pt;
       font-weight: 700;
       flex-shrink: 0;
-      margin-left: 4px;
+      margin-left: auto;
+      padding-left: 4px;
+      text-align: right;
     }
 
     /* ==================== 🖨️ 흑백 인쇄용 테마 (깔끔한 그레이스케일 자동 전환) ==================== */
@@ -717,14 +799,14 @@
       .outer-frame {
         width: calc(100% - 1pt) !important;
         margin: 0 auto !important;
-        min-height: 274mm !important;
-        border-width: 1.6pt !important;
+        min-height: 276mm !important;
+        border-width: 1.8px !important;
         border-style: solid !important;
       }
     }
   </style>
 </head>
-<body class="mode-{{ color_mode|default('color') }} co-parties-{{ co_party_count|default(0) }}" style="--doc-primary: {{ doc_primary|default('#1E3A5F') }}; --doc-accent: {{ doc_accent|default('#B48A3E') }}; --doc-tint: {{ doc_tint|default('#EDF2F8') }}; --doc-money-bg: {{ doc_money_bg|default('#F8FAFC') }};">
+<body class="mode-{{ color_mode|default('color') }} co-parties-{{ co_party_count|default(0) }}{% if has_co_broker %} co-broker-on{% endif %}" style="--doc-primary: {{ doc_primary|default('#1E3A5F') }}; --doc-accent: {{ doc_accent|default('#B48A3E') }}; --doc-tint: {{ doc_tint|default('#EDF2F8') }}; --doc-money-bg: {{ doc_money_bg|default('#F8FAFC') }};">
   {% if include_print_toolbar %}
   <div class="toolbar no-print">
     <div class="toolbar-meta">
@@ -929,9 +1011,40 @@
               </td>
             </tr>
             {% endif %}
-            <!-- 개업공인중개사 -->
-            <tr{% if co_party_count|default(0) > 0 %} class="party-group-top"{% endif %}>
-              <td rowspan="5" class="v-lbl">{% if co_party_count|default(0) > 0 %}개업<br/>공인<br/>중개사{% else %}개<br/>업<br/>공<br/>인<br/>중<br/>개<br/>사{% endif %}</td>
+            <!-- 개업공인중개사 (단독중개: 1열 풀와이드 3행 / 공동중개: 좌우 2열 5행) -->
+            {% if not has_co_broker %}
+            <tr class="party-group-top">
+              <td rowspan="3" class="v-lbl">개업<br/>공인<br/>중개사</td>
+              <td class="lbl-tight">사무소 소재지</td>
+              <td colspan="7" class="val-left">{{ broker1_address }}</td>
+            </tr>
+            <tr>
+              <td class="lbl-tight">사무소 명칭</td>
+              <td colspan="3" class="val-left val-bold">{{ broker1_office }}</td>
+              <td class="lbl-tight">대&nbsp;&nbsp;&nbsp;&nbsp;표</td>
+              <td colspan="3">
+                <div class="seal-cell">
+                  <span class="val-bold">{{ broker1_rep }}</span>
+                  <span class="seal-mark">(인)</span>
+                </div>
+              </td>
+            </tr>
+            <tr>
+              <td class="lbl-tight">등 록 번 호</td>
+              <td class="val-left">{{ broker1_reg_no }}</td>
+              <td class="lbl-tight">전화번호</td>
+              <td class="val-left">{{ broker1_phone }}</td>
+              <td class="lbl-tight">소속공인중개사</td>
+              <td colspan="3">
+                <div class="seal-cell">
+                  <span>{{ broker1_associate }}</span>
+                  <span class="seal-mark">(인)</span>
+                </div>
+              </td>
+            </tr>
+            {% else %}
+            <tr class="party-group-top">
+              <td rowspan="5" class="v-lbl">개업<br/>공인<br/>중개사</td>
               <td class="lbl-tight">사무소 명칭</td>
               <td colspan="3" class="val-left val-bold">{{ broker1_office }}</td>
               <td class="lbl-tight">사무소 명칭</td>
@@ -985,6 +1098,7 @@
                 </div>
               </td>
             </tr>
+            {% endif %}
           </table>
         </div>
       </div>
@@ -1071,6 +1185,17 @@
                 </td>
               </tr>
               {% endif %}
+              {% if not has_co_broker %}
+              <tr>
+                <td class="lbl-tight">개업공인중개사</td>
+                <td colspan="3">
+                  <div class="seal-cell">
+                    <span>{{ broker1_office }}{% if broker1_rep %} ({{ broker1_rep }}){% endif %}</span>
+                    <span class="seal-mark">(인)</span>
+                  </div>
+                </td>
+              </tr>
+              {% else %}
               <tr>
                 <td class="lbl-tight">개업공인중개사</td>
                 <td>
@@ -1087,6 +1212,7 @@
                   </div>
                 </td>
               </tr>
+              {% endif %}
             </table>
           </div>
         </div>

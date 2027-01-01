@@ -701,6 +701,18 @@ def build_disclosure_context(
         if "use_co_lessee" in form_data
         else bool(_f("lessee2_name") or _f("lessee2_address") or _f("lessee2_rrn") or _f("lessee2_phone1") or _f("lessee2_phone2"))
     )
+    has_co_broker = (
+        bool(form_data.get("use_co_broker"))
+        if "use_co_broker" in form_data
+        else bool(
+            _f("broker2_office")
+            or _f("broker2_address")
+            or _f("broker2_rep")
+            or _f("broker2_reg_no")
+            or _f("broker2_phone")
+            or _f("broker2_associate")
+        )
+    )
     co_party_count = int(has_co_lessor) + int(has_co_lessee)
 
     # 공시가격 포맷
@@ -1004,11 +1016,13 @@ def build_disclosure_context(
         "broker1_associate": _f("broker1_associate"),
         "broker1_address": _f("broker1_address"),
         "broker1_phone": format_korean_phone(_f("broker1_phone")),
-        "broker2_reg_no": _f("broker2_reg_no"),
-        "broker2_rep": _f("broker2_rep"),
-        "broker2_office": _f("broker2_office"),
-        "broker2_associate": _f("broker2_associate"),
-        "broker2_address": _f("broker2_address"),
-        "broker2_phone": format_korean_phone(_f("broker2_phone")),
+        "use_co_broker": has_co_broker,
+        "has_co_broker": has_co_broker,
+        "broker2_reg_no": _f("broker2_reg_no") if has_co_broker else "",
+        "broker2_rep": _f("broker2_rep") if has_co_broker else "",
+        "broker2_office": _f("broker2_office") if has_co_broker else "",
+        "broker2_associate": _f("broker2_associate") if has_co_broker else "",
+        "broker2_address": _f("broker2_address") if has_co_broker else "",
+        "broker2_phone": format_korean_phone(_f("broker2_phone")) if has_co_broker else "",
     }
     return ctx

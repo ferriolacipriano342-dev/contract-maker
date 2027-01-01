@@ -2316,12 +2316,12 @@ def _sample_form_values(contract_type: str) -> dict[str, Any]:
             "broker1_reg_no": "가3622-08-0000",
             "broker1_phone": "031-575-0000",
             "broker1_associate": "",
-            "use_co_broker": True,
-            "broker2_office": "신한공인중개사사무소",
-            "broker2_address": "서울특별시 중랑구 망우로 307 B106호",
-            "broker2_rep": "이공동",
-            "broker2_reg_no": "11260-2015-00000",
-            "broker2_phone": "010-0000-3333",
+            "use_co_broker": False,
+            "broker2_office": "",
+            "broker2_address": "",
+            "broker2_rep": "",
+            "broker2_reg_no": "",
+            "broker2_phone": "",
             "broker2_associate": "",
         }
     )
@@ -2897,6 +2897,18 @@ def apply_loaded_payload(
             str(merged.get(k, "")).strip()
             for k in ("lessee2_address", "lessee2_rrn", "lessee2_phone1", "lessee2_phone2", "lessee2_name")
         )
+    has_broker2_data = any(
+        str(merged.get(k, "")).strip()
+        for k in (
+            "broker2_office",
+            "broker2_address",
+            "broker2_rep",
+            "broker2_reg_no",
+            "broker2_phone",
+            "broker2_associate",
+        )
+    )
+    merged["use_co_broker"] = has_broker2_data
     st.session_state["_form_data"] = merged
     disc_merged = get_empty_disclosure_data(get_default_disclosure_type(contract_type), contract_type)
     if isinstance(payload.get("disclosure_data"), dict):
@@ -6463,9 +6475,49 @@ def main() -> None:
                 for suf in ("address", "rrn", "phone1", "phone2", "name"):
                     live_form[f"lessee2_{suf}"] = ""
 
-        # ⑤ 개업공인중개사 정보
-        with st.container(key="sec_broker"), st.expander("⑤ 개업공인중개사 정보 (공동중개 지원)", expanded=False):
-            st.markdown("**주 개업공인중개사 (좌측란)**")
+        # ⑤ 개업공인중개사 정보 (기본 단독중개 / [+ 공동중개 추가] 버튼으로 2열 공동중개 전환)
+        def _toggle_co_broker(enable: bool) -> None:
+            fd = dict(st.session_state.get("_form_data", _empty_form_values()))
+            fd["use_co_broker"] = enable
+            nonce_cur = st.session_state.get("_form_nonce", 0)
+            if not enable:
+                for suf in ("office", "address", "rep", "reg_no", "phone", "associate"):
+                    f_name = f"broker2_{suf}"
+                    fd[f_name] = ""
+                    st.session_state[f"f_{nonce_cur}_{f_name}"] = ""
+            st.session_state["_form_data"] = fd
+            st.session_state["_expand_broker_section"] = True
+
+        use_co_broker = bool(live_form.get("use_co_broker", False))
+        broker_nonce = st.session_state["_form_nonce"]
+
+        with st.container(key="sec_broker"), st.expander(
+            "⑤ 개업공인중개사 정보",
+            expanded=bool(st.session_state.get("_expand_broker_section", False)),
+        ):
+            bh_l, bh_r = st.columns([2.2, 1.4], gap="small")
+            with bh_l:
+                st.markdown("**주 개업공인중개사 (좌측란)**" if use_co_broker else "**개업공인중개사 (단독중개)**")
+            with bh_r:
+                if not use_co_broker:
+                    st.button(
+                        "+ 공동중개 추가",
+                        key=f"btn_co_broker_on_{broker_nonce}",
+                        on_click=_toggle_co_broker,
+                        args=(True,),
+                        use_container_width=True,
+                        help="2번째 중개사 입력란을 추가하고 계약서·확인설명서 하단 표를 좌우 2열 공동중개 폼으로 전환합니다.",
+                    )
+                else:
+                    st.button(
+                        "× 공동중개 해제",
+                        key=f"btn_co_broker_off_{broker_nonce}",
+                        on_click=_toggle_co_broker,
+                        args=(False,),
+                        use_container_width=True,
+                        help="2번째 중개사 데이터를 초기화하고 단독중개 풀와이드 폼으로 복구합니다.",
+                    )
+
             _render_address_with_road_search("사무소 소재지", "broker1_address", live_form)
             b1, b2 = st.columns(2)
             with b1:
@@ -6485,10 +6537,10 @@ def main() -> None:
                     "소속공인중개사 (선택)", key=_wkey("broker1_associate")
                 )
 
-            st.markdown("---")
-            use_co = st.checkbox("공동중개사 입력 (우측란 활성화)", key=_wkey("use_co_broker"))
-            live_form["use_co_broker"] = use_co
-            if use_co:
+            live_form["use_co_broker"] = use_co_broker
+            if use_co_broker:
+                st.markdown("---")
+                st.markdown("**공동 개업공인중개사 (우측란)**")
                 _render_address_with_road_search("공동중개 사무소 소재지", "broker2_address", live_form)
                 cb1, cb2 = st.columns(2)
                 with cb1:
@@ -6507,6 +6559,9 @@ def main() -> None:
                     live_form["broker2_associate"] = st.text_input(
                         "공동중개 소속공인중개사", key=_wkey("broker2_associate")
                     )
+            else:
+                for suf in ("office", "address", "rep", "reg_no", "phone", "associate"):
+                    live_form[f"broker2_{suf}"] = ""
 
         # ⑥ 중개대상물 확인·설명서 (주거용[Ⅰ] / 비주거용[Ⅱ] / 토지[Ⅲ] 자동 연동)
         live_disclosure = render_disclosure_editor(selected_type, live_form, blank_form_mode)
